@@ -239,6 +239,8 @@ After writing all new tasks, analyze dependencies across ALL tasks (existing + n
 
 **When orchestrate runs this plan:** tasks in the same `parallel_group` will spawn simultaneously (complexity ≥ 0.4). Tasks with `—` run sequentially.
 
+**NoTest ordering:** where dependency order allows it, place new `NoTest` coder tasks next to other `NoTest` coder tasks instead of interleaving them with tested tasks — /orchestrate runs up to 6 consecutive ones as a single pipeline (NoTest Batch). Never break a compile-order dependency to do this.
+
 ## Instructions
 1. Read the existing plan file carefully
 2. Add a new revision note at the top (vN+1 format, today's date)

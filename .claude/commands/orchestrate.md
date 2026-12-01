@@ -285,6 +285,46 @@ Before executing tasks, check for `parallel_group` annotations in tasks.md:
 
 **If complexity score < 0.4:** Ignore `parallel_group` — run all tasks sequentially.
 
+#### NoTest Batch (consecutive small tasks run as one pipeline)
+
+Before running a sequential task, look ahead. A **batch** is a run of consecutive pending tasks in which **every**
+task:
+- carries `Test type: NoTest` (same match as Step 1 — case-insensitive), and
+- routes to the same coder-class agent (`coder` or `unity-coder`, Step 0b.3 routing) — **not** `unity-setup`, and
+- has no `parallel_group` (a group keeps its own rules above), and
+- is not an `.asmdef` / `[MAIN-SESSION]` task.
+
+The run ends at the first task that fails any of these, at a `**Checkpoint:**` line, at a phase heading, or at
+**6 tasks** — whichever comes first. Task order is never changed to make a batch longer. A run of one task is not a
+batch: run it through Sequential Task Execution as before.
+
+A batch is one pipeline, not N:
+1. **Announce** once: `### [first id]–[last id] NoTest batch ([n] tasks) — [agent]`.
+2. **Step 1 is skipped** for every task. Append all `TESTER_SKIPPED` lines in **one** Bash call.
+3. **Step 2 — one coder spawn** for the whole batch. Use the Coder prompt below, with `## Task` repeated once per
+   task (ID, title, full description, its own Output Files and Acceptance Criteria under its task ID), the union of
+   the Code Map rows, and no `## Existing Tests` section. Add this line to the prompt: "Implement the tasks in the
+   listed order. Report DONE or BLOCKED **per task ID**."
+4. **Step 3 — one reviewer** for the batch, exactly as for a parallel group: "Files Changed" is the union, the
+   criteria are listed under each task ID. On CHANGES NEEDED the Review Loop spawns **one** coder with the findings
+   of every task that has one.
+5. **Step 3.5 — one `unity-verifier`** for the batch (union of files, criteria per task ID).
+6. **Step 4 — one commit**: `feat: [first id]–[last id] [n] NoTest tasks — [module name]`, body = one line per task
+   (`[id] [title]`).
+7. **One** `task-done.sh` call with the ids comma-separated.
+
+If the coder reports any task BLOCKED, or the batch fails at any step → stop the whole batch, exactly like a failed
+parallel group. Nothing in the batch is committed or ticked until every task in it passed.
+
+> **Why batches (2026-12-01):** measured on a downstream project (18 modules, 1029 tasks): 71% of tasks were
+> `NoTest` — an enum member, a config field, an installer line, a doc — and each paid a full pipeline of its own
+> (~8 Director turns, a coder spawn, a review, a verifier spawn, a commit; ~3 minutes of wall clock per task).
+> Simulated on those same plans without reordering a single task, batching the coder-class `NoTest` runs removes
+> 16% of the pipelines. `unity-setup` runs would add a further 26 points; they are left out until the coder-class
+> batches have been measured on a real module (MCP scene work fails differently — one bad step breaks the next).
+> The saving is in pipelines, not proven in minutes: compare a module's `pipeline-breakdown.py` output before
+> extending this.
+
 ---
 
 #### Sequential Task Execution (for each task, in order)
@@ -931,7 +971,9 @@ The recommendation line is printed at every checkpoint, not only when the contex
 - **Never skip acceptance criteria.** Re-read tasks.md criteria if a result is ambiguous.
 - **Never continue past a BLOCKED task.** Fix it first.
 - **Checkpoints are mandatory.** Always pause and ask at every `**Checkpoint:**` line.
-- **One pipeline per task.** Never batch multiple tasks into one subagent call.
+- **One pipeline per task.** Never batch multiple tasks into one subagent call — the one exception is a NoTest
+  Batch as defined under Task Execution (consecutive coder-class `Test type: NoTest` tasks, max 6). A task with
+  tests, a `unity-setup` task and an `.asmdef` task are never batched.
 - **Subagents get no session history.** Write every prompt as if they know nothing about this conversation.
 - **Reviewer tries Codex first.** Fall back to unity-reviewer if Codex is unavailable.
 - **Keep what you print to the user short.** Per task, two lines plus an optional third: the announce line (`### [id] [title] — [agent], group [n]`), then one result line (`✓ [id] committed [hash] — [n] files, review: [verdict]` or `⛔ [id] BLOCKED — [reason]`), then — only when the task **created** files, tests and fakes included — one line `new: [file names, no paths]`. Edited files stay out of chat. The `new:` line is the one detail kept on purpose: in the same downstream logs the only design objection the user raised mid-run (a hand-written `FakeBoardState` where NSubstitute would do) came from reading the Director's progress text, not from any gate. Other files, inputs/outputs, review criteria and agent reports go to `docs/EVENTS.jsonl` and the commit, not to the chat. Print full detail only where the user must decide: a gate, a BLOCKED task, an EXHAUSTION_GATE, a Checkpoint. Measured on a downstream project (Nov 2026): the Director wrote ~678k characters of chat text against ~13k characters of C# — every line of it is generation time and reading time.

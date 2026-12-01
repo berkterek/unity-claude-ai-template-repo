@@ -269,6 +269,9 @@ Before you return, check the drafts against the defects plan reviewers reject mo
   record counts" task — /orchestrate runs compile + tests at every **Checkpoint:** line; an
   extra Play Mode check goes into that line's text (validate-plan-executors.sh rejects both).
 - Tasks in the same `parallel_group` share no output file and no work directory.
+- Where dependency order allows it, list `Test type: NoTest` coder tasks next to each other
+  instead of interleaving them with tested tasks — /orchestrate runs up to 6 consecutive ones
+  as a single pipeline (NoTest Batch). Never break a compile-order dependency to do this.
 - A placeholder value in a task body is labelled `placeholder — set at <task id>`.
 - Every file a task creates is its own checkbox line whose FIRST backticked token is the
   file's full repo-relative path — tests and helpers included. Never list extra files in
