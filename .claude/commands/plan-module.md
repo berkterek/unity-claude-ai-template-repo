@@ -268,6 +268,13 @@ Before you return, check the drafts against the defects plan reviewers reject mo
   `[MAIN-SESSION]` only on an `.asmdef` task. No checkpoint, baseline or "run the full suite,
   record counts" task — /orchestrate runs compile + tests at every **Checkpoint:** line; an
   extra Play Mode check goes into that line's text (validate-plan-executors.sh rejects both).
+- A task that needs a Unity MCP call (`unity_reflect`, `refresh_unity`, `manage_*`) declares
+  `Agent: unity-setup` or `Agent: unity-coder` — a task with no Agent line on a pure-C# path
+  goes to `coder`, which has no MCP tools. Run the domain / type name-collision check
+  yourself in this run; never hand it to a task.
+- No task waits for the developer ("developer approves", "ask the developer"): a subagent
+  cannot ask. Put the decision in the ARCHITECTURE_GATE and record the answer in design.md, or
+  put the manual step in a **Checkpoint:** line (validate-plan-executors.sh rejects both).
 - Tasks in the same `parallel_group` share no output file and no work directory.
 - Where dependency order allows it, list `Test type: NoTest` coder tasks next to each other
   instead of interleaving them with tested tasks — /orchestrate runs up to 6 consecutive ones

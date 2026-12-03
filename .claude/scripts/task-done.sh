@@ -26,6 +26,7 @@
 # naming what was fixed. Omit both when no verifier ran.
 #
 # Exit: 0 = done (prints one line per task) · 1 = usage / task line not found / bad verifier result
+#       2 = a task skipped the tester (TESTER_SKIPPED) but is not `Test type: NoTest` — nothing is ticked
 # ============================================================================
 set -uo pipefail
 
@@ -46,6 +47,37 @@ TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 RC=0
 
 IFS=',' read -r -a ID_LIST <<< "$IDS"
+
+# Tester-skip guard — checked for every id BEFORE anything is ticked or logged (all or nothing).
+# A task may skip the tester only when its block says `Test type: NoTest` or `Agent: unity-setup`.
+# A TESTER_SKIPPED line for this id after its last TASK_COMPLETED (ids repeat across modules) on a task
+# that is neither means its tests were written without the tester and RED was never proven.
+# Seen 2026-12-01: an EditMode test + implementation pair closed inside a "NoTest batch".
+SKIP_VIOL=0
+for ID in "${ID_LIST[@]}"; do
+    ID="$(printf '%s' "$ID" | tr -d '[:space:]')"
+    [ -z "$ID" ] && continue
+    [ -f "$EVENTS" ] || break
+    SKIPPED="$(jq -r --arg id "$ID" 'select(.id == $id) | .event' "$EVENTS" 2>/dev/null \
+        | awk '$0=="TASK_COMPLETED"{s=0} $0=="TESTER_SKIPPED"{s=1} END{print s+0}')"
+    [ "$SKIPPED" = "1" ] || continue
+    BLOCK="$(awk -v id="$ID" '
+        $0 ~ "^[[:space:]]*- \\[[ xX]\\] " id "([^0-9A-Za-z]|$)" { p = 1; next }
+        p && ($0 ~ /^[[:space:]]*- \[[ xX]\] / || /^#/ || /^\*\*Checkpoint/) { exit }
+        p { print }' "$TASKS")"
+    TTYPE="$(printf '%s\n' "$BLOCK" | grep -ioE 'test type:[[:space:]]*[A-Za-z]+' | head -1 | sed -E 's/^[^:]*:[[:space:]]*//')"
+    if printf '%s' "$TTYPE" | grep -qix 'notest' || printf '%s\n' "$BLOCK" | grep -qE 'Agent:[[:space:]]*unity-setup'; then
+        continue
+    fi
+    SKIP_VIOL=$((SKIP_VIOL + 1))
+    echo "BLOCKED: $ID — tester was skipped (TESTER_SKIPPED) but its Test type is '${TTYPE:-missing}', not NoTest." >&2
+done
+if [ "$SKIP_VIOL" -gt 0 ]; then
+    echo "  Run Step 1 (tester) for these tasks and prove RED before closing them; a NoTest batch takes NoTest tasks only." >&2
+    echo "  Nothing was ticked or logged." >&2
+    exit 2
+fi
+
 for ID in "${ID_LIST[@]}"; do
     ID="$(printf '%s' "$ID" | tr -d '[:space:]')"
     [ -z "$ID" ] && continue

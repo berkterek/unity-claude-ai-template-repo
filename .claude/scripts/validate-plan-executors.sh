@@ -18,6 +18,17 @@
 #   2. No checkpoint / baseline task. /orchestrate's Phase Gate already runs
 #      compile + tests (unity-verifier) at each `**Checkpoint:**` line; a
 #      Play Mode acceptance check belongs in that Checkpoint line's text.
+#   3. A task that names a Unity MCP call (`unity_reflect`, `refresh_unity`,
+#      `refresh_assets`, `manage_*`, "MCP") must declare `Agent: unity-setup` or
+#      `Agent: unity-coder`. Without an Agent line /orchestrate routes by path,
+#      and a pure-C# path goes to `coder`, which has no MCP tools — the step is
+#      then skipped silently. Seen 2026-12-01: a name-collision `unity_reflect`
+#      check written into an `Abstracts/` enum task, in the same parallel group
+#      as the files it was meant to guard.
+#   4. A task must not wait for the developer ("developer applies / approves",
+#      "explicit approval", "ask the developer"). A subagent cannot ask; it
+#      either does the work unapproved or blocks. The decision is taken at the
+#      ARCHITECTURE_GATE (record it in design.md) or put in a Checkpoint line.
 #
 # Usage:   .claude/scripts/validate-plan-executors.sh <plan-dir-or-tasks.md> [...]
 # Exit:    0 = OK (prints `checked:` receipt) · 2 = violation(s) · 1 = usage
@@ -65,6 +76,48 @@ for f in "${FILES[@]}"; do
             echo "    '**Checkpoint:**' line. Delete the task; put any extra Play Mode check in the Checkpoint text."
         fi
     done < <(grep -nE '^[[:space:]]*- \[[ xX]\] [A-Za-z]*[0-9]+' "$f")
+
+    # Rules 3 + 4 read the whole task block (checkbox line + its indented field lines), because
+    # `Agent:` sits on a field line. A heading or a Checkpoint line ends the block.
+    while IFS=$'\t' read -r n id kind what agent; do
+        VIOL=$((VIOL + 1))
+        if [ "$kind" = "MCP" ]; then
+            echo "VIOLATION [$VIOL] $f:$n $id — names a Unity MCP call ('$what') but its agent is '$agent'"
+            echo "    Only unity-setup / unity-coder have MCP tools; a task routed by path to 'coder' cannot make"
+            echo "    the call. Add 'Agent: unity-setup' (or unity-coder), or move the MCP step to a task that has it."
+        else
+            echo "VIOLATION [$VIOL] $f:$n $id — waits for the developer ('$what')"
+            echo "    A subagent cannot ask. Take the decision at the ARCHITECTURE_GATE and record it in design.md,"
+            echo "    or put the manual step in a '**Checkpoint:**' line."
+        fi
+    done < <(awk '
+        function scan(s,   l) {
+            l = tolower(s)
+            if (mcp == "" && match(l, /unity_reflect|refresh_unity|refresh_assets|manage_[a-z_]+|(^|[^a-z])mcp([^a-z]|$)/)) {
+                mcp = substr(l, RSTART, RLENGTH); gsub(/[^a-z_]/, "", mcp)
+            }
+            if (human == "" && match(l, /developer (applies|approves|confirms|decides|must)|explicitly approve|explicit approval|asks? the (developer|user)/))
+                human = substr(l, RSTART, RLENGTH)
+        }
+        function flush() {
+            if (id == "") return
+            if (mcp != "" && agent != "unity-setup" && agent != "unity-coder")
+                print n "\t" id "\tMCP\t" mcp "\t" (agent == "" ? "none (routed by path)" : agent)
+            if (human != "") print n "\t" id "\tHUMAN\t" human "\t-"
+            id = ""
+        }
+        /^[[:space:]]*- \[[ xX]\] [A-Za-z]*[0-9]+/ {
+            flush(); n = NR; id = $0
+            sub(/^[[:space:]]*- \[[ xX]\] /, "", id); sub(/[^A-Za-z0-9].*/, "", id)
+            agent = ""; mcp = ""; human = ""; scan($0); next
+        }
+        /^#/ || /^\*\*Checkpoint/ { flush(); next }
+        id != "" {
+            if (match($0, /Agent:[[:space:]]*[a-z-]+/)) { agent = substr($0, RSTART, RLENGTH); sub(/Agent:[[:space:]]*/, "", agent) }
+            scan($0)
+        }
+        END { flush() }
+    ' "$f")
 done
 
 echo ""
@@ -78,5 +131,5 @@ if [ "$VIOL" -gt 0 ]; then
     echo "result        : $VIOL VIOLATION(S) in $CHECKED task(s)."
     exit 2
 fi
-echo "checked: executors — $CHECKED task(s), no main-session work outside .asmdef, no checkpoint tasks"
+echo "checked: executors — $CHECKED task(s), no main-session work outside .asmdef, no checkpoint tasks, MCP calls only on MCP agents, no task waits for the developer"
 exit 0
