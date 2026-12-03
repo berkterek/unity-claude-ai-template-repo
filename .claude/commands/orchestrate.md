@@ -88,7 +88,8 @@ Before executing any task, score the overall workflow complexity on a 0.0–1.0 
 | Target location | Simple | Medium/Complex |
 |-----------------|--------|----------------|
 | `_Framework/`, `Games/Abstracts/`, `Games/Concretes/` pure C# (no Unity API) | **coder** | **coder** |
-| MonoBehaviour, Provider, Installer, scene wiring | **unity-coder** | **unity-coder** |
+| Static `*Module` / `AppModules` / `SceneModules` (pure C#, VContainer only) | **coder** | **coder** |
+| MonoBehaviour, Provider, `LifetimeScope` (AppScope / GameScope), scene wiring | **unity-coder** | **unity-coder** |
 | Mixed (both pure C# and Unity glue) | **unity-coder** | **unity-coder** |
 
 **Scoring signals:**
@@ -277,9 +278,19 @@ Before executing tasks, check for `parallel_group` annotations in tasks.md:
    [T2] demoted to sequential. Running [T1] first.
    ```
 3. Execute tasks in the same group simultaneously. Each task runs its own Step 1 (tester) and Step 2 (coder / unity-setup).
+   **All-NoTest group → one coder:** when **every** task in the group carries `Test type: NoTest` and routes to the
+   same coder-class agent (`coder` or `unity-coder`, not `unity-setup`), skip Step 1 for all of them (one Bash call
+   for the `TESTER_SKIPPED` lines) and spawn **one** coder for the group exactly like a NoTest batch's Step 2 below
+   (`## Task` per task, union of Code Map rows, "Report DONE or BLOCKED per task ID"). No 6-task cap — the group's
+   own size is the limit. Items 4–6 apply unchanged; on CHANGES NEEDED the Review Loop spawns one coder for all
+   findings. A group mixing NoTest with tested tasks, or with `unity-setup` tasks, keeps one Step 2 per task.
 4. Wait for every task's Step 2 to finish, then run **one** Step 3 reviewer for the whole group: "Files Changed" is the union of every task's files, and "Acceptance Criteria" lists each task's criteria under its task ID — the output contract still requires one line per criterion of every task, plus the 12 review criteria once. On CHANGES NEEDED, the Review Loop spawns one coder per task that has a finding, then re-reviews the group (delta: only the previous findings and the files those coders touched). Then **one** Step 3.5 verifier for the group. **Size cap:** if the union holds more than 8 files, do not group the review — run Step 3 once per task instead (the verifier stays one per group). A large diff dilutes one reviewer's attention; the cap keeps the speed win on the many small groups and pays per-task cost only on the few large ones.
 5. If any task in a group fails → stop the entire group. Report all failures. Do not proceed until user resolves.
 6. Commit all group outputs in a single commit after the group completes.
+
+> **Why one coder per all-NoTest group (2026-12-02):** measured on a downstream project: planners put most NoTest
+> tasks in parallel groups, which the NoTest batch excludes, so only ~27 of 86 NoTest tasks ran batched; one module's
+> three all-NoTest groups spawned 21 coders (+2 retries). A batched coder costs ~72k per task against ~97k single.
 
 > **Why one review per group:** measured on a downstream project (Nov 2026): 47 Codex reviewer spawns across 4 `/orchestrate` runs, one per task even inside a parallel group whose tasks were single asmdef edits or a 5-line record; one module's reviews alone took 1h09m. The group commits as one unit, so it is reviewed as one unit.
 
@@ -291,7 +302,8 @@ Before running a sequential task, look ahead. A **batch** is a run of consecutiv
 task:
 - carries `Test type: NoTest` (same match as Step 1 — case-insensitive), and
 - routes to the same coder-class agent (`coder` or `unity-coder`, Step 0b.3 routing) — **not** `unity-setup`, and
-- has no `parallel_group` (a group keeps its own rules above), and
+- has no `parallel_group` (a group keeps its own rules above — but when the score is < 0.4 groups are ignored, so a
+  grouped task counts as sequential here), and
 - is not an `.asmdef` / `[MAIN-SESSION]` task.
 
 The run ends at the first task that fails any of these, at a `**Checkpoint:**` line, at a phase heading, or at
@@ -307,11 +319,16 @@ A batch is one pipeline, not N:
    listed order. Report DONE or BLOCKED **per task ID**."
 4. **Step 3 — one reviewer** for the batch, exactly as for a parallel group: "Files Changed" is the union, the
    criteria are listed under each task ID. On CHANGES NEEDED the Review Loop spawns **one** coder with the findings
-   of every task that has one.
-5. **Step 3.5 — one `unity-verifier`** for the batch (union of files, criteria per task ID).
+   of every task that has one. The group's **size cap applies unchanged**: more than 8 files in the union → Step 3
+   once per task (the coder, verifier and commit stay one per batch). Where a **unity-developer** pass is due
+   (score ≥ 0.7, or `full` mode), it runs **once** for the batch, after the reviewer passes.
+5. **Step 3.5 — one `unity-verifier`** for the batch (union of files, criteria per task ID). The batch compiles
+   once, so the stale-assembly probe takes **one** added type and **one** deleted type per touched assembly, from
+   any task in the batch — `none` only when no task in the batch added or deleted a type.
 6. **Step 4 — one commit**: `feat: [first id]–[last id] [n] NoTest tasks — [module name]`, body = one line per task
    (`[id] [title]`).
-7. **One** `task-done.sh` call with the ids comma-separated.
+7. **One** `task-done.sh` call with the ids comma-separated. It exits 2 and ticks nothing when an id has a
+   `TESTER_SKIPPED` line but is not `Test type: NoTest` — a stub / test / implementation triad never goes in a batch.
 
 If the coder reports any task BLOCKED, or the batch fails at any step → stop the whole batch, exactly like a failed
 parallel group. Nothing in the batch is committed or ticked until every task in it passed.
@@ -324,6 +341,35 @@ parallel group. Nothing in the batch is committed or ticked until every task in 
 > batches have been measured on a real module (MCP scene work fails differently — one bad step breaks the next).
 > The saving is in pipelines, not proven in minutes: compare a module's `pipeline-breakdown.py` output before
 > extending this.
+
+#### Feature Mode (`/orchestrate <plan dir>/plan.md`) — EXPERIMENT, 2026-12-03
+
+When the argument is a `plan.md` (one file: `## What`, `## Decisions`, `## Features`, `## Where existing code lives`),
+the unit of work is a **feature** (`### F<n> <name> — <agent>`), not a task. `tasks.md` next to it stays the source of
+the checkboxes, validators and per-task detail. The batch rules below do not apply in this mode.
+
+- **Gate and validators:** run Step 0 / 0b on the sibling `tasks.md` exactly as usual; the SCOPE_GATE adds one line
+  `Mode: features — [n] features covering [m] tasks`.
+- **Order / skip:** features in file order; skip a feature whose every `Covers tasks:` id is `[x]` in `tasks.md`.
+- **Prompt for every agent of a feature:** the feature block verbatim, the `## Decisions` section, the
+  `## Where existing code lives` rows that name the feature's files, and the **full text of each covered task block
+  from `tasks.md`** (acceptance, `Callers:`, `Wiring:` — nothing from the old plan is dropped).
+- **Pipeline per feature** (one announce line `### F<n> <name> — <agent> (T…–T…)`):
+  - `Tests:` names a test file → pre coder (contracts + compile stubs, no behaviour) → tester → **RED verifier**
+    (Step 3.5 with this line added to `## Your Task`: "This is a RED check. Pass = the project compiles AND the new
+    tests in [test file] FAIL on behaviour (assertion), never on compilation. Any of them passing, or a compile
+    error, = VERIFY FAILED." A RED failure stops the feature) → post coder (SendMessage resume,
+    `## Existing Tests` = the test file) → **one** Step 3 review → **GREEN verifier** → commit.
+  - `NoTest` coder feature → coder → one review → verifier → commit.
+  - `unity-setup` feature → unity-setup → verifier → commit (Step 3 as for any unity-setup task today).
+- **Close:** one commit `feat: F<n> <name> (T…–T…) — [module]`, one `task-done.sh` call with every covered id
+  (`TESTER_SKIPPED` only for covered ids that are `NoTest`).
+- **Size:** a feature touching more than 8 unique files is split along its covered tasks into ≤ 8-file parts.
+- **Checkpoints:** at every `**Checkpoint:**` line of `plan.md`, as today.
+
+> **Why (experiment):** downstream module 03 spent its time in ~45 per-task pipelines at a ~3 min fixed cost each
+> (agent start, Unity compile + tests, commit, ~8 Director turns). Module 04's 83 tasks fit into 25 features of ≤ 8
+> files with no task, path or criterion lost (checked by script). Measure against module 03 before keeping it.
 
 ---
 
@@ -425,8 +471,8 @@ Exit.
 If `Agent: unity-setup` → spawn a **unity-setup** subagent.
 
 **Coder agent — use routing table from Step 0b.3:**
-- Pure C# target (`_Framework/`, `Games/Abstracts/`, `Games/Concretes/` no Unity API) → **coder**
-- Unity/Mixed target (MonoBehaviour, Provider, Installer, scene wiring) → **unity-coder**
+- Pure C# target (`_Framework/`, `Games/Abstracts/`, `Games/Concretes/` no Unity API — static `*Module` / `AppModules` / `SceneModules` included) → **coder**
+- Unity/Mixed target (MonoBehaviour, Provider, `LifetimeScope`, scene wiring) → **unity-coder**
 
 **Model tier override:**
 - If `FORCE_OPUS_TIER == true` → all spawned implementation agents (`coder`, `unity-coder`, `unity-setup`) use `model: opus` for this run
