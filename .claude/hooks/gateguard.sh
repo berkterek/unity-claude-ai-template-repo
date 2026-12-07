@@ -147,7 +147,7 @@ fi
 # therefore MUST NOT write to FACTS_PASSED_FILE: a written receipt would
 # outlive the plan state it was based on and let a later write to the same
 # path skip re-checking coverage even after the gate or tasks.md is gone.
-if unity_plan_covers "$FILE_PATH"; then
+if unity_plan_covers "$FILE_PATH" "$(echo "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)"; then
     if FACTS_MSG=$(unity_validate_task_facts "$FILE_PATH" "$(unity_task_mode "$FILE_PATH")"); then
         exit 0
     fi
@@ -164,7 +164,7 @@ if unity_plan_covers "$FILE_PATH"; then
     unity_hook_block "GateGuard: fix the plan's facts block for $FILE_PATH."
 fi
 
-GATEGUARD_DEPTH=$(unity_subagent_depth)
+GATEGUARD_DEPTH=$(unity_caller_depth "$INPUT")
 
 if ! grep -qxF "$FILE_PATH" "$FACTS_PASSED_FILE" 2>/dev/null; then
     # Has this file been denied once already?

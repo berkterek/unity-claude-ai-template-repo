@@ -202,7 +202,7 @@ one sentence above the block rather than leaving the human to compare two identi
 
 After receiving `go` → run (both files — the second is the SPARC approval):
 ```bash
-mkdir -p "$(git rev-parse --show-toplevel)/.claude/state" && echo '{"gate":"SCOPE_GATE","pipeline":"orchestrate","ts":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' > "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared" && touch "$(git rev-parse --show-toplevel)/.claude/state/sparc-approved"
+mkdir -p "$(git rev-parse --show-toplevel)/.claude/state" && echo '{"gate":"SCOPE_GATE","pipeline":"orchestrate","ts":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' > "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared.$CLAUDE_CODE_SESSION_ID" && touch "$(git rev-parse --show-toplevel)/.claude/state/sparc-approved.$CLAUDE_CODE_SESSION_ID"
 ```
 
 **Approval expiry — renew in one line, never re-show the blocks.** Both files expire 45 minutes after `go` (`UNITY_GATE_TTL`; it is not an input — never extend it and never re-stamp a file without a fresh `go`). A long run outlives that. When a guard hook blocks with "expired", or before starting a task more than 40 minutes after the last approval, print exactly:
@@ -1028,7 +1028,7 @@ The recommendation line is printed at every checkpoint, not only when the contex
 
 ## On Completion
 
-Run: `rm -f "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared" "$(git rev-parse --show-toplevel)/.claude/state/sparc-approved"`
+Run: `rm -f "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared.$CLAUDE_CODE_SESSION_ID" "$(git rev-parse --show-toplevel)/.claude/state/sparc-approved.$CLAUDE_CODE_SESSION_ID"`
 
 Both, and only here — `sparc-approved` is held open for the whole run (SPARC_GATE) precisely so the fix passes can re-spawn a coder.
 

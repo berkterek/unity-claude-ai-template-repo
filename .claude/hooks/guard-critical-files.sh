@@ -149,11 +149,11 @@ if [ "$CRITICAL" = true ]; then
     # This branch is what lets a module actually register itself: every new module
     # must edit AppModules.cs by definition, and without it a pipeline writes all
     # its files and then deadlocks on the last line.
-    if unity_plan_covers "$FILE_PATH"; then
+    if unity_plan_covers "$FILE_PATH" "$(echo "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)"; then
         exit 0
     fi
 
-    GCF_DEPTH=$(unity_subagent_depth)
+    GCF_DEPTH=$(unity_caller_depth "$INPUT")
 
     DENIED_FILE="${UNITY_HOOK_STATE_DIR}/guard-critical-denied.txt"
     PASSED_FILE="${UNITY_HOOK_STATE_DIR}/guard-critical-passed.txt"

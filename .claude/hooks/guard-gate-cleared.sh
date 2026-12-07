@@ -8,9 +8,11 @@ source "${SCRIPT_DIR}/_lib.sh"
 # Blocks pipeline agents (tester, coder, unity-coder, committer, etc.) from
 # being spawned unless a Director Gate has been shown and cleared first.
 #
-# Gate is cleared by writing .claude/state/gate-cleared (done by Claude after
-# user types `go`). Lifecycle: written on approval → deleted by agent-stop-log.sh
-# when committer completes → force-expired by session-restore.sh on SessionStart.
+# Gate is cleared by writing .claude/state/gate-cleared.$CLAUDE_CODE_SESSION_ID
+# (done by Claude after user types `go`) — one file per session, read through
+# unity_approval_path. Lifecycle: written on approval → deleted by the command's
+# Completion step → bounded by UNITY_GATE_TTL → this session's file is cleared by
+# session-restore.sh on a non-compact SessionStart.
 # ============================================================================
 # Trigger: PreToolUse on Agent
 # Exit:    2 = block, 0 = allow
@@ -40,7 +42,6 @@ fi
 # TTL lives in _lib.sh as UNITY_GATE_TTL (2700s / 45 min): covers slow SPARC/plan
 # phases while limiting the window during which an interrupted pipeline's gate
 # remains valid.
-GATE_FILE="${UNITY_HOOK_STATE_DIR}/gate-cleared"
 
 _gate_blocked() {
     local reason="$1"
@@ -55,7 +56,7 @@ _gate_blocked() {
     echo "  To clear the gate:" >&2
     echo "    1. Show the required gate block to the user" >&2
     echo "    2. Wait for 'go'" >&2
-    echo "    3. Run: mkdir -p \"\$(git rev-parse --show-toplevel)/.claude/state\" && echo '{\"gate\":\"cleared\"}' > \"\$(git rev-parse --show-toplevel)/.claude/state/gate-cleared\"" >&2
+    echo "    3. Run: mkdir -p \"\$(git rev-parse --show-toplevel)/.claude/state\" && echo '{\"gate\":\"cleared\"}' > \"\$(git rev-parse --show-toplevel)/.claude/state/gate-cleared.\$CLAUDE_CODE_SESSION_ID\"" >&2
     echo "  ────────────────────────────────────────────────────────────" >&2
 
     # The spawn is denied, but agent-start-log.sh runs anyway — this harness
@@ -69,7 +70,8 @@ _gate_blocked() {
 }
 
 set +e
-GATE_AGE=$(unity_gate_cleared_valid)
+# This session's own gate only — another session's does not authorize this pipeline
+GATE_AGE=$(unity_gate_cleared_valid "gate-cleared" "$(echo "$INPUT" | jq -r '.session_id // empty')")
 GATE_STATUS=$?
 set -e
 

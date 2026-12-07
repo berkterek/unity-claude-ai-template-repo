@@ -134,9 +134,25 @@ fi
 if [ "$_session_source" = "compact" ]; then
     echo "  Kept: gate-cleared / sparc-approved / codex-reviewed (SessionStart source=compact — same session)" >&2
 else
-    rm -f "${UNITY_HOOK_STATE_DIR}/gate-cleared" \
-          "${UNITY_HOOK_STATE_DIR}/sparc-approved" \
-          "${UNITY_HOOK_STATE_DIR}/codex-reviewed"
+    # Approvals are per session: `<name>.<session_id>` (unity_approval_path). Cleared
+    # here: the legacy shared `<name>`, this session's own file, and any session's
+    # file past its TTL. Kept: another session's fresh file — that pipeline may still
+    # be running in a parallel session, and deleting it tore it down mid-run
+    # (room-sort, 2026-12-08). Every guard reads only its own session's file anyway.
+    _sid=$(printf '%s' "${_hook_payload:-}" | jq -r '.session_id // empty' 2>/dev/null || true)
+    # pipeline-override follows the same rule: an override the user granted in an
+    # earlier session must not silently release a block in a resumed one, and an
+    # unconsumed one must not lie around forever (it had no clear at all before).
+    for _approval in gate-cleared sparc-approved codex-reviewed pipeline-override; do
+        rm -f "${UNITY_HOOK_STATE_DIR}/${_approval}"
+        [ -n "$_sid" ] && rm -f "${UNITY_HOOK_STATE_DIR}/${_approval}.${_sid}"
+        for _f in "${UNITY_HOOK_STATE_DIR}/${_approval}".*; do
+            [ -e "$_f" ] || continue
+            _st=0
+            unity_gate_cleared_valid "$_approval" "${_f##*/${_approval}.}" >/dev/null 2>&1 || _st=$?
+            [ "$_st" -eq 0 ] || rm -f "$_f"
+        done
+    done
 fi
 
 # ── Awareness net 1 — rule + skill index ────────────────────────────────────

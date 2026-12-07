@@ -56,3 +56,10 @@ codex_payload() {
     [ "$status" -eq 0 ]
     [ ! -f "$UNITY_HOOK_STATE_DIR/codex-reviewed" ]
 }
+
+@test "the marker is the session's own file when the payload names a session" {
+    run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"codex:codex-rescue\"}}' | UNITY_HOOK_STATE_DIR='$UNITY_HOOK_STATE_DIR' bash '$HOOK'"
+    [ "$status" -eq 0 ]
+    [ -f "$UNITY_HOOK_STATE_DIR/codex-reviewed.A" ]
+    [ ! -e "$UNITY_HOOK_STATE_DIR/codex-reviewed" ]
+}

@@ -47,9 +47,12 @@ if ! command -v codex &>/dev/null; then
 fi
 
 # Check if Codex already reviewed this pipeline pass
-REVIEWED_FILE="${UNITY_HOOK_STATE_DIR}/codex-reviewed"
+# This session's own receipt and gate (unity_approval_path) — another session's
+# Codex run says nothing about this session's pipeline (room-sort, 2026-12-08).
+SESSION_ID=$(echo "$INPUT" | jq -r '.session_id // empty')
+REVIEWED_FILE=$(unity_approval_path "codex-reviewed" "$SESSION_ID")
 
-GATE_FILE="${UNITY_HOOK_STATE_DIR}/gate-cleared"
+GATE_FILE=$(unity_approval_path "gate-cleared" "$SESSION_ID")
 
 REVIEWED_REASON="has not reviewed this pipeline pass yet"
 
@@ -66,7 +69,7 @@ REVIEWED_REASON="has not reviewed this pipeline pass yet"
 # uncaptured status silently turns the guard off. Same trap documented in
 # guard-sparc-approved.sh.
 CODEX_STATUS=0
-unity_gate_cleared_valid "codex-reviewed" >/dev/null || CODEX_STATUS=$?
+unity_gate_cleared_valid "codex-reviewed" "$SESSION_ID" >/dev/null || CODEX_STATUS=$?
 
 # Bound 2 — pipeline pass. gate-cleared is written at pipeline start and
 # codex-reviewed mid-pipeline, so a gate-cleared NEWER than the marker means the
@@ -100,7 +103,7 @@ echo "  create the bypass:" >&2
 # Print the resolved path, not a relative one. This hook reads $REVIEWED_FILE;
 # telling the human to touch a relative `.claude/state/codex-reviewed` sends
 # them to a path this hook never checks, so the bypass appears not to work.
-echo "    mkdir -p \"$UNITY_HOOK_STATE_DIR\" && touch \"$REVIEWED_FILE\"" >&2
+echo "    mkdir -p \"$UNITY_HOOK_STATE_DIR\" && touch \"$UNITY_HOOK_STATE_DIR/codex-reviewed.\$CLAUDE_CODE_SESSION_ID\"" >&2
 echo "  ────────────────────────────────────────────────────────────────" >&2
 
 # The spawn is denied, but agent-start-log.sh runs anyway — this harness runs

@@ -22,6 +22,18 @@ teardown() {
     [ "$status" -eq 2 ]
 }
 
+@test "blocks coder spawn when the SPARC approval belongs to another session" {
+    touch "$UNITY_HOOK_STATE_DIR/sparc-approved.B"
+    run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"coder\"}}' | bash $HOOK"
+    [ "$status" -eq 2 ]
+}
+
+@test "allows coder spawn when the SPARC approval is this session's" {
+    touch "$UNITY_HOOK_STATE_DIR/sparc-approved.A"
+    run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"coder\"}}' | bash $HOOK"
+    [ "$status" -eq 0 ]
+}
+
 @test "allows coder spawn when sparc-approved exists" {
     touch "$UNITY_HOOK_STATE_DIR/sparc-approved"
     run bash -c "echo '{\"tool_name\":\"Agent\",\"tool_input\":{\"subagent_type\":\"coder\"}}' | bash $HOOK"

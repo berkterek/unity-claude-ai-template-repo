@@ -102,7 +102,7 @@ if [ "$BLOCKED" = true ]; then
         # .inputactions, manifest.json and packages-lock.json are never released
         # by coverage — disabling a hook to work around an error must stay closed,
         # and that is the failure this whole mechanism was written in response to.
-        if unity_plan_covers "$FILE_PATH"; then
+        if unity_plan_covers "$FILE_PATH" "$(echo "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)"; then
             exit 0
         fi
 
@@ -113,7 +113,7 @@ if [ "$BLOCKED" = true ]; then
         # subagent the block repeats, leaving "report upward" as the only route.
         # No staleness downgrade, for the reason spelled out in gateguard.sh: here
         # a 0 PASSES, so downgrading would restore the bypass.
-        CFG_DEPTH=$(unity_subagent_depth)
+        CFG_DEPTH=$(unity_caller_depth "$INPUT")
 
         DENIED_FILE="${UNITY_HOOK_STATE_DIR}/config-asmdef-denied.txt"
         PASSED_FILE="${UNITY_HOOK_STATE_DIR}/config-asmdef-passed.txt"

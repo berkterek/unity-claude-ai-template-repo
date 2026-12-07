@@ -123,12 +123,12 @@ NEVER spawn a `tester`, `coder`, `unity-coder`, `unity-fixer`, `committer`, `uni
 
 1. Showing the required Director Gate (SCOPE_GATE or ARCHITECTURE_GATE) to the user
 2. Receiving explicit `go` from the user
-3. Writing `$(git rev-parse --show-toplevel)/.claude/state/gate-cleared` via Bash
+3. Writing `$(git rev-parse --show-toplevel)/.claude/state/gate-cleared.$CLAUDE_CODE_SESSION_ID` via Bash (one file per session — parallel sessions never share a gate)
 
-Skipping a gate is a critical violation — the `guard-gate-cleared.sh` hook will block the agent spawn with exit 2. After the pipeline completes, delete `$(git rev-parse --show-toplevel)/.claude/state/gate-cleared`.
+Skipping a gate is a critical violation — the `guard-gate-cleared.sh` hook will block the agent spawn with exit 2. After the pipeline completes, delete `$(git rev-parse --show-toplevel)/.claude/state/gate-cleared.$CLAUDE_CODE_SESSION_ID`.
 
-- **Gate-cleared ≠ pipeline-executed.** While a gate is open, doing the work yourself instead of spawning the pipeline agent is a violation; `guard-pipeline-direct-work.sh` blocks direct `_GameFolders/Scripts/**/*.cs` writes and `git commit` at subagent depth 0. The only escape valve is a one-line reason in `.claude/state/pipeline-override` **after the user explicitly approved skipping the pipeline** — never speculatively. → `docs/incidents/gate-markers.md`
-- **`subagent-depth` is a hint, never fact.** If a leaked count locks you out, clear the counter and its queue together: `printf 0 > "$CLAUDE_PROJECT_DIR"/.claude/state/subagent-depth && rm -f "$CLAUDE_PROJECT_DIR"/.claude/state/subagent-depth-pending.jsonl` — and say what you changed. → `docs/incidents/subagent-depth.md`
+- **Gate-cleared ≠ pipeline-executed.** While a gate is open, doing the work yourself instead of spawning the pipeline agent is a violation; `guard-pipeline-direct-work.sh` blocks direct `_GameFolders/Scripts/**/*.cs` writes and `git commit` from the main session (no `agent_id` in the payload). The only escape valve is a one-line reason in `.claude/state/pipeline-override.$CLAUDE_CODE_SESSION_ID` **after the user explicitly approved skipping the pipeline** — never speculatively. → `docs/incidents/gate-markers.md`
+- **`subagent-depth` is a hint, never fact** — and since 2026-12-08 only a fallback: hooks read subagent vs main from the payload (`unity_caller_depth`). If a leaked count locks you out on a session-less payload, clear the counter and its queue together: `printf 0 > "$CLAUDE_PROJECT_DIR"/.claude/state/subagent-depth && rm -f "$CLAUDE_PROJECT_DIR"/.claude/state/subagent-depth-pending.jsonl` — and say what you changed. → `docs/incidents/subagent-depth.md`
 
 ## Project Features
 

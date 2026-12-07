@@ -49,7 +49,7 @@ fi
 # The observable failure is not a stray folder: it is that Codex demonstrably
 # ran and the next unity-reviewer spawn is blocked anyway, because the writer
 # and the reader are looking at two different places.
-mkdir -p "$UNITY_HOOK_STATE_DIR"
-touch "${UNITY_HOOK_STATE_DIR}/codex-reviewed"
+# Stamped with the session, so a parallel session's reviewer is not released by it.
+unity_write_approval "codex-reviewed" "$(echo "$INPUT" | jq -r '.session_id // empty')"
 
 exit 0

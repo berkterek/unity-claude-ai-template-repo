@@ -55,7 +55,9 @@ fi
 
 # Same resolution order as hooks/_lib.sh, so the reader finds the receipt.
 STATE_DIR="${UNITY_HOOK_STATE_DIR:-$REPO_ROOT/.claude/state}"
-mkdir -p "$STATE_DIR" && touch "$STATE_DIR/codex-reviewed" \
+# One receipt per session (guard-reviewer-order.sh reads only its own session's).
+RECEIPT="$STATE_DIR/codex-reviewed${CLAUDE_CODE_SESSION_ID:+.$CLAUDE_CODE_SESSION_ID}"
+mkdir -p "$STATE_DIR" && touch "$RECEIPT" \
     || echo "codex-review: could not write $STATE_DIR/codex-reviewed — guard-reviewer-order.sh will block unity-reviewer" >&2
 
 printf '%s\n' "$OUTPUT"

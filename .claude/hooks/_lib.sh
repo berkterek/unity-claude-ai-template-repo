@@ -225,6 +225,39 @@ unity_subagent_depth() {
     echo "$depth"
 }
 
+# unity_caller_depth <hook-payload-json> — is THIS tool call running inside a subagent?
+# Echoes 1 (subagent) or 0 (main session); use it instead of unity_subagent_depth
+# wherever the question is about the caller.
+#
+# The payload answers it directly: a subagent's tool call carries `agent_id`, the main
+# session's does not, and every current payload carries `session_id`. Evidence
+# (room-sort, 2026-12-08): graph-nudge-<session>-<agent>.count files are written from
+# these two fields — the main session's end in "-main", the background testers that
+# guard-pipeline-direct-work.sh had blocked carry their agent ids.
+#
+# The shared subagent-depth counter is the fallback ONLY for a payload without
+# session_id (older runtime, hand-built test payload). It is shared by every session
+# in the project and reset by every SessionStart, so as the primary signal it let one
+# session's subagents decide another session's checks.
+unity_caller_depth() {
+    local input="${1:-}" field
+    field=$(printf '%s' "$input" | jq -r '.agent_id // empty' 2>/dev/null) || field=""
+    if [ -n "$field" ]; then echo 1; return 0; fi
+    field=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null) || field=""
+    if [ -n "$field" ]; then echo 0; return 0; fi
+    unity_subagent_depth
+}
+
+# unity_write_approval <name> <session_id> — writes this session's approval file
+# `<name>.<session_id>` (legacy `<name>` when the session is unknown). Readers use only
+# its mtime (unity_gate_cleared_valid) — the content is informational.
+unity_write_approval() {
+    local f="${UNITY_HOOK_STATE_DIR}/${1}"
+    [ -n "${2:-}" ] && f="${f}.${2}"
+    mkdir -p "$UNITY_HOOK_STATE_DIR"
+    jq -nc --arg s "${2:-}" '{session:$s}' > "$f"
+}
+
 # UNITY_SUBAGENT_STOP_GRACE_SECONDS — the FALLBACK window: how long after its Start a
 # spawn's decrement applies on its own if no SubagentStop ever arrives for it.
 #
@@ -592,8 +625,12 @@ UNITY_GATE_TTL=2700
 # no-argument callers are unchanged. Added when sparc-approved turned out to have
 # NO expiry at all — it was being deleted on every turn-end instead, which is a
 # different bug wearing the same clothes (see session-save.sh).
+#
+# Optional second argument: the caller's session_id — the file read is then that
+# session's own `<name>.<session_id>` (see unity_approval_path).
 unity_gate_cleared_valid() {
-    local gate_file="${UNITY_HOOK_STATE_DIR}/${1:-gate-cleared}"
+    local gate_file
+    gate_file=$(unity_approval_path "${1:-gate-cleared}" "${2:-}")
     [ -f "$gate_file" ] || return 1
 
     local age
@@ -605,6 +642,44 @@ unity_gate_cleared_valid() {
     echo "$age"
     [ "$age" -le "$UNITY_GATE_TTL" ] || return 3
     return 0
+}
+
+# unity_approval_path <name> [session_id] — the approval file (gate-cleared,
+# sparc-approved, codex-reviewed) this session reads: always its own
+# `<name>.<session_id>` when the caller knows its session. The legacy shared `<name>`
+# is read ONLY for a payload without session_id (older runtime, hand-built test) —
+# a leftover legacy file must not keep blocking (or releasing) every session in the
+# folder. No template writer produces it any more; session-restore.sh deletes it.
+# Echoes a path that may not exist.
+#
+# Why one file per session: a single shared gate-cleared made two sessions in one
+# folder block each other — B's gate blocked A's own `git commit`, a new session's
+# SessionStart deleted B's gate, and the later writer overwrote the earlier one's
+# (room-sort, 2026-12-08). Writers use `<name>.$CLAUDE_CODE_SESSION_ID`; that env
+# value equals the hook payload's session_id, and a subagent's payload carries its
+# parent's session_id, so a pipeline's agents read their Director's approval.
+unity_approval_path() {
+    local name="${1:-gate-cleared}" sid="${2:-}"
+    if [ -n "$sid" ]; then
+        echo "${UNITY_HOOK_STATE_DIR}/${name}.${sid}"
+    else
+        echo "${UNITY_HOOK_STATE_DIR}/${name}"
+    fi
+}
+
+# unity_pipeline_override_file <session_id> — echoes the override file this session may
+# use: its own `pipeline-override.<session_id>` first, the shared legacy
+# `pipeline-override` second. Returns 1 when neither exists. A session-keyed override
+# cannot be read or consumed by another session.
+unity_pipeline_override_file() {
+    local sid="${1:-}" f
+    if [ -n "$sid" ]; then
+        f="${UNITY_HOOK_STATE_DIR}/pipeline-override.${sid}"
+        [ -f "$f" ] && { echo "$f"; return 0; }
+    fi
+    f="${UNITY_HOOK_STATE_DIR}/pipeline-override"
+    [ -f "$f" ] && { echo "$f"; return 0; }
+    return 1
 }
 
 # unity_plan_covers <script-path>
@@ -631,13 +706,15 @@ unity_gate_cleared_valid() {
 # terminates the calling hook with status 1 — which is NOT blocking in this
 # harness, i.e. a fail-open. Every caller (Tasks 6, 7, 8) must invoke this in
 # a condition context, never bare.
+#
+# Optional second argument: the caller's session_id (whose gate counts).
 unity_plan_covers() {
-    local target="${1:-}"
+    local target="${1:-}" sid="${2:-}"
     (
         set +e
         # shellcheck source=lib-gateguard-facts.sh
         . "${UNITY_HOOK_DIR:-$(dirname "${BASH_SOURCE[0]}")}/lib-gateguard-facts.sh" 2>/dev/null || exit 1
-        unity_gate_cleared_valid >/dev/null || exit 1
+        unity_gate_cleared_valid "gate-cleared" "$sid" >/dev/null || exit 1
         [ -n "$(unity_find_task_line "$target")" ] || exit 1
         exit 0
     )

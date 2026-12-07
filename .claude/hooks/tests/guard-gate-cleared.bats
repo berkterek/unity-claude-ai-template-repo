@@ -22,6 +22,24 @@ teardown() {
     [ "$status" -eq 0 ]
 }
 
+@test "blocks agent spawn when the open gate belongs to another session" {
+    touch "$UNITY_HOOK_STATE_DIR/gate-cleared.B"
+    run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"coder\"}}' | bash $HOOK"
+    [ "$status" -eq 2 ]
+}
+
+@test "allows agent spawn when the open gate is this session's" {
+    touch "$UNITY_HOOK_STATE_DIR/gate-cleared.A" "$UNITY_HOOK_STATE_DIR/gate-cleared.B"   # both sessions' gates open at once
+    run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"coder\"}}' | bash $HOOK"
+    [ "$status" -eq 0 ]
+}
+
+@test "a leftover legacy shared gate does not authorize a session that knows its id" {
+    touch "$UNITY_HOOK_STATE_DIR/gate-cleared"
+    run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"coder\"}}' | bash $HOOK"
+    [ "$status" -eq 2 ]
+}
+
 @test "allows non-agent tool calls without gate-cleared" {
     rm -f "$UNITY_HOOK_STATE_DIR/gate-cleared"
     run bash -c "echo '{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"Assets/Test.cs\"}}' | bash $HOOK"

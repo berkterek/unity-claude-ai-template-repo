@@ -118,7 +118,7 @@ _fakebin() {
 
 @test "an allowed spawn is untouched — no retraction is queued" {
     _fakebin
-    touch "$UNITY_HOOK_STATE_DIR/codex-reviewed"
+    touch "$UNITY_HOOK_STATE_DIR/codex-reviewed.S1"   # this session's own receipt
     _deny "permitted work"          # guard exits 0 here, so nothing is queued
     _start_reviewer "permitted work"
     [ "$(_depth_settled)" -eq 1 ]

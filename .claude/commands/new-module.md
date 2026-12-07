@@ -123,7 +123,7 @@ Show the proposed module structure to the user:
 
 After receiving `go` — write the gate-cleared file:
 ```bash
-mkdir -p "$(git rev-parse --show-toplevel)/.claude/state" && echo '{"gate":"ARCHITECTURE_GATE","pipeline":"new-module","ts":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' > "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared"
+mkdir -p "$(git rev-parse --show-toplevel)/.claude/state" && echo '{"gate":"ARCHITECTURE_GATE","pipeline":"new-module","ts":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' > "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared.$CLAUDE_CODE_SESSION_ID"
 ```
 
 ### Step 4 — Generate files
@@ -178,7 +178,7 @@ A malformed doc is blocked *after* it lands on disk (the hook is PostToolUse), s
 
 After all files written:
 ```bash
-rm -f "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared"
+rm -f "$(git rev-parse --show-toplevel)/.claude/state/gate-cleared.$CLAUDE_CODE_SESSION_ID"
 ```
 
 Print the **Portability Checklist** (see below).

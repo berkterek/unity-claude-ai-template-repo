@@ -12,8 +12,9 @@ source "${SCRIPT_DIR}/_lib.sh"
 # direct Edit/Write/Bash — a written-instruction rule with no enforcement.
 #
 # This hook closes that gap mechanically: while a Director Gate is open
-# (.claude/state/gate-cleared exists) and no subagent is currently running
-# (subagent-depth == 0, maintained by agent-start-log.sh / agent-stop-log.sh),
+# (this session's .claude/state/gate-cleared.<session_id> exists) and the call
+# comes from the main session (no agent_id in the payload — unity_caller_depth;
+# the shared subagent-depth counter is only a fallback for session-less payloads),
 # direct Edit/Write/MultiEdit to game script files, and direct `git commit`,
 # are blocked. The main session must spawn the corresponding pipeline agent
 # instead of doing the work itself.
@@ -38,23 +39,28 @@ case "$TOOL_NAME" in
     *) exit 0 ;;
 esac
 
-GATE_FILE="${UNITY_HOOK_STATE_DIR}/gate-cleared"
+SESSION_ID=$(echo "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)
+# This session's own gate — another session's gate is not this session's pipeline
+GATE_FILE=$(unity_approval_path "gate-cleared" "$SESSION_ID")
 DEPTH_FILE="${UNITY_HOOK_STATE_DIR}/subagent-depth"
-OVERRIDE_FILE="${UNITY_HOOK_STATE_DIR}/pipeline-override"
 
 # No open gate → no pipeline in flight → nothing to guard
 [ -f "$GATE_FILE" ] || exit 0
 
-# Explicit, visible override for this task — consumed once, then cleared
-if [ -f "$OVERRIDE_FILE" ]; then
-    rm -f "$OVERRIDE_FILE"
-    exit 0
-fi
+# A subagent's tool call carries agent_id in the payload — the direct signal, and the
+# one guard-main-unity-tests.sh already uses. The depth counter below stays only as a
+# fallback for runtimes without it: background agents read that counter as 0 and were
+# blocked as the Director (room-sort, 2026-12-08).
+[ -n "$(echo "$INPUT" | jq -r '.agent_id // empty' 2>/dev/null)" ] && exit 0
+
+# The override (escape valve) is consumed in _blocked() — only by a call that would
+# otherwise be blocked. Consuming it here let any Bash call (tree, git status) or a
+# subagent's call eat it before the call that needed it (room-sort, 2026-12-08).
 
 # unity_subagent_depth() (not a raw `cat`) — it applies any matured fallback
 # decrement first (see _lib.sh: agent-start-log.sh queues one per spawn,
 # subagent-stop-settle.sh consumes it when the subagent really finishes).
-CURRENT_DEPTH=$(unity_subagent_depth)
+CURRENT_DEPTH=$(unity_caller_depth "$INPUT")
 
 # Staleness guard. The depth counter leaks (see agent-start-log.sh): any spawn
 # whose PostToolUse Stop never fires leaves the count permanently high, and a high
@@ -101,6 +107,13 @@ fi
 
 _blocked() {
     local reason="$1"
+    # Explicit, visible override for this task — consumed once, by this call only.
+    # Session-keyed file first, so another session cannot consume this one's.
+    local override
+    if override=$(unity_pipeline_override_file "$SESSION_ID"); then
+        rm -f "$override"
+        exit 0
+    fi
     echo "" >&2
     echo "  PIPELINE BYPASS BLOCKED ────────────────────────────────────" >&2
     echo "  $reason" >&2
@@ -143,7 +156,7 @@ _blocked() {
     echo "" >&2
     echo "  Or, if the user explicitly approved skipping the pipeline for" >&2
     echo "  this specific task in this response, run:" >&2
-    echo "    echo '<one-line reason + what user said>' > \"\$(git rev-parse --show-toplevel)/.claude/state/pipeline-override\"" >&2
+    echo "    echo '<one-line reason + what user said>' > \"\$(git rev-parse --show-toplevel)/.claude/state/pipeline-override.\$CLAUDE_CODE_SESSION_ID\"" >&2
     echo "  then retry. This is logged and visible to the user — do not" >&2
     echo "  write it speculatively or to work around this hook silently." >&2
     echo "  ────────────────────────────────────────────────────────────" >&2

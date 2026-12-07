@@ -23,6 +23,9 @@ if ! grep -qE '^(coder|unity-coder)$' <<< "$SUBAGENT_TYPE"; then
   exit 0
 fi
 
+# This session's own approval (unity_approval_path) — another session's never
+# releases this session's coder.
+SESSION_ID=$(echo "$INPUT" | jq -r '.session_id // empty')
 SPARC_STATE="${UNITY_HOOK_STATE_DIR}/sparc-approved"
 
 # Existence is not enough — the approval also has to be fresh. This used to be a
@@ -39,7 +42,7 @@ SPARC_STATE="${UNITY_HOOK_STATE_DIR}/sparc-approved"
 # hook exits 1 or 3 instead of the 2 that actually blocks the spawn. A hook that
 # exits 1 warns; only 2 blocks — so the bug would have silently disabled the gate.
 SPARC_STATUS=0
-unity_gate_cleared_valid "sparc-approved" >/dev/null || SPARC_STATUS=$?
+unity_gate_cleared_valid "sparc-approved" "$SESSION_ID" >/dev/null || SPARC_STATUS=$?
 case $SPARC_STATUS in
   0) exit 0 ;;
   3) SPARC_REASON="approved more than $((UNITY_GATE_TTL / 60)) minutes ago — the approval expired" ;;
@@ -54,10 +57,10 @@ echo "" >&2
 echo "  Show SPARC_GATE to user, wait for 'go', then run:" >&2
 # Resolved path, not relative — this hook checks $SPARC_STATE, so a relative
 # instruction points the human at a file the hook never reads.
-echo "    mkdir -p \"$UNITY_HOOK_STATE_DIR\" && touch \"$SPARC_STATE\"" >&2
-echo "  (touch re-stamps an expired approval too — but only after a fresh 'go'." >&2
+echo "    mkdir -p \"$UNITY_HOOK_STATE_DIR\" && touch \"$SPARC_STATE.\$CLAUDE_CODE_SESSION_ID\"" >&2
+echo "  (this re-stamps an expired approval too — but only after a fresh 'go'." >&2
 echo "   /orchestrate: use its one-line renewal prompt, not the full SPARC block.)" >&2
-echo "  Delete \"$SPARC_STATE\" after the coder agent completes." >&2
+echo "  Delete \"$SPARC_STATE.\$CLAUDE_CODE_SESSION_ID\" after the coder agent completes." >&2
 echo "  ─────────────────────────────────────────────────────────────────────" >&2
 
 # The spawn is denied, but agent-start-log.sh runs anyway — this harness runs

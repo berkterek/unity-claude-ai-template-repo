@@ -20,6 +20,46 @@ teardown() {
     [ ! -e "$UNITY_HOOK_STATE_DIR/gate-cleared" ]
 }
 
+@test "session-restore KEEPS a fresh gate owned by another session" {
+    # A parallel session's pipeline must survive this session starting (room-sort, 2026-12-08)
+    touch "$UNITY_HOOK_STATE_DIR/gate-cleared.B"
+    run bash $HOOK <<< '{"hook_event_name":"SessionStart","source":"startup","session_id":"A"}'
+    [ "$status" -eq 0 ]
+    [ -e "$UNITY_HOOK_STATE_DIR/gate-cleared.B" ]
+}
+
+@test "session-restore KEEPS another session's fresh approvals, clears its own and the legacy ones" {
+    touch "$UNITY_HOOK_STATE_DIR/sparc-approved.B" "$UNITY_HOOK_STATE_DIR/codex-reviewed.B" \
+          "$UNITY_HOOK_STATE_DIR/gate-cleared.A" "$UNITY_HOOK_STATE_DIR/gate-cleared"
+    run bash $HOOK <<< '{"hook_event_name":"SessionStart","source":"startup","session_id":"A"}'
+    [ "$status" -eq 0 ]
+    [ -e "$UNITY_HOOK_STATE_DIR/sparc-approved.B" ]
+    [ -e "$UNITY_HOOK_STATE_DIR/codex-reviewed.B" ]
+    [ ! -e "$UNITY_HOOK_STATE_DIR/gate-cleared.A" ]
+    [ ! -e "$UNITY_HOOK_STATE_DIR/gate-cleared" ]
+}
+
+@test "session-restore clears this session's and legacy overrides, keeps another session's fresh one" {
+    echo "approved" > "$UNITY_HOOK_STATE_DIR/pipeline-override"
+    echo "approved" > "$UNITY_HOOK_STATE_DIR/pipeline-override.A"
+    echo "approved" > "$UNITY_HOOK_STATE_DIR/pipeline-override.B"
+    echo "approved" > "$UNITY_HOOK_STATE_DIR/pipeline-override.C"
+    touch -t 200001010000 "$UNITY_HOOK_STATE_DIR/pipeline-override.C"
+    run bash $HOOK <<< '{"hook_event_name":"SessionStart","source":"resume","session_id":"A"}'
+    [ "$status" -eq 0 ]
+    [ ! -e "$UNITY_HOOK_STATE_DIR/pipeline-override" ]
+    [ ! -e "$UNITY_HOOK_STATE_DIR/pipeline-override.A" ]
+    [ -e "$UNITY_HOOK_STATE_DIR/pipeline-override.B" ]
+    [ ! -e "$UNITY_HOOK_STATE_DIR/pipeline-override.C" ]
+}
+
+@test "session-restore deletes a STALE gate owned by another session" {
+    touch -t 200001010000 "$UNITY_HOOK_STATE_DIR/gate-cleared.B"
+    run bash $HOOK <<< '{"hook_event_name":"SessionStart","source":"startup","session_id":"A"}'
+    [ "$status" -eq 0 ]
+    [ ! -e "$UNITY_HOOK_STATE_DIR/gate-cleared.B" ]
+}
+
 @test "session-restore KEEPS gate-cleared when SessionStart source is compact" {
     # A compaction is not a new session — the pipeline and the human approval both
     # survive it. Deleting here revoked an approved gate mid-/orchestrate.

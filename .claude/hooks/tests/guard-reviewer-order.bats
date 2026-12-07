@@ -33,6 +33,18 @@ teardown() {
     [ "$status" -eq 2 ]
 }
 
+@test "blocks unity-reviewer when the Codex receipt belongs to another session" {
+    touch "$UNITY_HOOK_STATE_DIR/codex-reviewed.B"
+    PATH="$FAKEBIN:$PATH" run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"unity-reviewer\"}}' | bash $HOOK"
+    [ "$status" -eq 2 ]
+}
+
+@test "allows unity-reviewer when the Codex receipt is this session's" {
+    touch "$UNITY_HOOK_STATE_DIR/codex-reviewed.A"
+    PATH="$FAKEBIN:$PATH" run bash -c "echo '{\"tool_name\":\"Agent\",\"session_id\":\"A\",\"tool_input\":{\"subagent_type\":\"unity-reviewer\"}}' | bash $HOOK"
+    [ "$status" -eq 0 ]
+}
+
 @test "allows unity-reviewer when Codex has already reviewed (marker present)" {
     touch "$UNITY_HOOK_STATE_DIR/codex-reviewed"
     PATH="$FAKEBIN:$PATH" run bash -c "echo '{\"tool_name\":\"Agent\",\"tool_input\":{\"subagent_type\":\"unity-reviewer\"}}' | bash $HOOK"

@@ -39,18 +39,23 @@ INPUT=$(cat)
 # Subagent → allow
 [ -n "$(printf '%s' "$INPUT" | jq -r '.agent_id // empty' 2>/dev/null)" ] && exit 0
 
-# No open, fresh gate → no pipeline running → allow
-unity_gate_cleared_valid >/dev/null 2>&1 || exit 0
+# No open, fresh gate of THIS session → no pipeline of ours running → allow
+SESSION_ID=$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)
+unity_gate_cleared_valid "gate-cleared" "$SESSION_ID" >/dev/null 2>&1 || exit 0
 
-[ -f "${UNITY_HOOK_STATE_DIR}/pipeline-override" ] && exit 0
+unity_pipeline_override_file "$SESSION_ID" >/dev/null && exit 0
 
-# Fallback: a subagent is running and the counter moved in the last 15 min
-DEPTH_FILE="${UNITY_HOOK_STATE_DIR}/subagent-depth"
-DEPTH=$(unity_subagent_depth 2>/dev/null || echo 0)
-if [ "${DEPTH:-0}" -gt 0 ] 2>/dev/null && [ -f "$DEPTH_FILE" ]; then
-    _m=$(stat -c %Y "$DEPTH_FILE" 2>/dev/null || stat -f %m "$DEPTH_FILE" 2>/dev/null || echo 0)
-    case "$_m" in ''|*[!0-9]*) _m=0 ;; esac
-    [ $(( $(date +%s) - _m )) -le 900 ] && exit 0
+# Fallback, only for a payload without session_id (older runtime): a subagent is
+# running and the counter moved in the last 15 min. With session_id, the missing
+# agent_id above already proves this is the main session (unity_caller_depth).
+if [ -z "$SESSION_ID" ]; then
+    DEPTH_FILE="${UNITY_HOOK_STATE_DIR}/subagent-depth"
+    DEPTH=$(unity_subagent_depth 2>/dev/null || echo 0)
+    if [ "${DEPTH:-0}" -gt 0 ] 2>/dev/null && [ -f "$DEPTH_FILE" ]; then
+        _m=$(stat -c %Y "$DEPTH_FILE" 2>/dev/null || stat -f %m "$DEPTH_FILE" 2>/dev/null || echo 0)
+        case "$_m" in ''|*[!0-9]*) _m=0 ;; esac
+        [ $(( $(date +%s) - _m )) -le 900 ] && exit 0
+    fi
 fi
 
 TOOL=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
@@ -59,4 +64,4 @@ unity_hook_block "$TOOL from the main session while a pipeline gate is open.
   Spawn unity-verifier (orchestrate Step 3.5 / Phase Gate Step 1, implement/fix
   validator step) and read its one-line verdict instead.
   User explicitly asked you to run them here? Write the reason to
-  .claude/state/pipeline-override and retry."
+  .claude/state/pipeline-override.\$CLAUDE_CODE_SESSION_ID and retry."
