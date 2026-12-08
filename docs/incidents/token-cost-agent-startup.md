@@ -129,6 +129,19 @@ match-block agent çağrıları: Sonnet 5.5 996, **Opus 5.5 419**, Haiku 4.5 142
 
 Karar: tahmine dayalı başka değişiklik yok. Sonraki modüller aynı script'lerle ölçülür (`.claude/scripts/pipeline-breakdown.py`, `orchestrate-main-report.py`); bir kalem sürekli şişerse tek ve hedefli değişiklik konuşulur.
 
+## 2026-12-08: `run-profile.py` süreleri iki kez sayıyordu (düzeltildi)
+
+MCP → CLI sorusu ölçülürken çıktı. Doğrulama kuralı: bir transcript'in model + tool süresi kendi süresini aşamaz. word-soda'nın 1.987 subagent transcript'inden **1.295'i aşıyordu** (en kötü 3,92×). İki sebep:
+
+1. **Paralel tool çağrıları.** Aynı turdaki her çağrının süresi ayrı ayrı toplanıyordu; word-soda'da 4.846 böyle mesaj, ~249 dk fazla. Düzeltme: `spread()` süpürmesi — her saniye bir kez sayılır, o an çalışan çağrılar arasında eşit bölünür.
+2. **Tool başlangıcı erkendi.** Süre kendi `tool_use` satırından başlıyordu; tool mesaj akışı bitince çalışır ve aradaki satırlar zaten model süresi sayılıyordu. Düzeltme: başlangıç = mesajın son assistant satırı.
+
+Sonra: 1.987'den 6 transcript aşıyor (en kötü 1,30×). Altısında satır zaman damgaları sırasız (transcript formatı), toplam fazlalık < 30 sn.
+
+Üçüncü düzeltme çıktı formatında: subagent satırları ajanlar arası toplandığı için artık **subagent toplamına**, ana oturum satırları **aktif süreye** bölünüyor ve her satır tabanını yazıyor. Eski "% of active" sütunu ikisini karıştırmaya davet ediyordu — 2026-12-08'deki ilk MCP raporu tam bu hatayı yaptı ("model %54–81, Unity küçük"; doğrusu subagent zamanının %30–40'ı Unity).
+
+**Etkilenmeyen:** `module-metrics.py` (`tool_result`'ı yalnız task id için okur, süre toplamaz) — Feature Mode rakamları geçerli. **Etkilenen:** 2026-12-08 öncesi `run-profile.py` çıktısından alınmış her tool-bucket oranı.
+
 ## Kaynaklar
 
 Resmi: [Subagents](https://code.claude.com/docs/en/sub-agents) · [Memory / rules](https://code.claude.com/docs/en/memory) · [Manage costs](https://code.claude.com/docs/en/costs)

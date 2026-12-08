@@ -33,8 +33,21 @@ def bucket(name, inp):
     if name in ('Edit', 'Write'): return 'edit/write'
     return 'tool:' + name
 
+def spread(spans, out):
+    # Parallel tool calls (several tool_use blocks in one turn) overlap in time. Summing each call's own
+    # duration counted the shared seconds once per call (word-soda subagents: 249 min extra, 2026-12-08).
+    # Sweep instead: every second counts once, split equally between the calls running in it.
+    ev = sorted([(s, 1, b) for s, e, b in spans] + [(e, -1, b) for s, e, b in spans], key=lambda x: (x[0], x[1]))
+    live = collections.Counter(); n = 0; prev = None
+    for t, d, b in ev:
+        if prev is not None and n:
+            share = (t - prev).total_seconds() / n
+            for k, c in live.items():
+                if c: out[k] += share * c
+        live[b] += d; n += d; prev = t
+
 def profile(path, t0=None, t1=None, main=False):
-    out = collections.Counter(); pend = {}; prev = None
+    out = collections.Counter(); pend = {}; prev = None; spans = []; last_asst = None
     for line in open(path, errors='ignore'):
         try: o = json.loads(line)
         except Exception: continue
@@ -48,12 +61,17 @@ def profile(path, t0=None, t1=None, main=False):
             for x in c if isinstance(c, list) else []:
                 if isinstance(x, dict) and x.get('type') == 'tool_use':
                     pend[x['id']] = (t, bucket(x.get('name', ''), x.get('input') or {}))
-            prev = (t, 'assistant')
+            prev = (t, 'assistant'); last_asst = t
         elif o.get('type') == 'user':
             done = False
             for x in c if isinstance(c, list) else []:
                 if isinstance(x, dict) and x.get('type') == 'tool_result' and x.get('tool_use_id') in pend:
-                    st, b = pend.pop(x['tool_use_id']); out[b] += (t - st).total_seconds(); done = True
+                    # A tool runs once its message has finished streaming: start at the last assistant line,
+                    # not at its own tool_use line — the lines after it are already counted as model time.
+                    st, b = pend.pop(x['tool_use_id'])
+                    if prev and prev[1] == 'assistant': st = max(st, prev[0])
+                    elif last_asst: st = max(st, last_asst)
+                    spans.append((st, t, b)); done = True
             if done: prev = (t, 'result'); continue
             s = c if isinstance(c, str) else ' '.join(x.get('text', '') for x in c or [] if isinstance(x, dict))
             if main and prev and prev[1] == 'assistant':
@@ -61,6 +79,7 @@ def profile(path, t0=None, t1=None, main=False):
                 if s.startswith('<task-notification') or 'Another Claude session' in s[:80]: out['wait bg agents'] += gap
                 elif not s.lstrip().startswith('<system-reminder'): out['human'] += gap
             prev = (t, 'user')
+    spread(spans, out)
     return out
 
 # runs = /orchestrate command until next command
@@ -113,10 +132,14 @@ for sess, _, args, t0, t1 in sorted(runs, key=lambda r: r[3]):
 for key, c in tot.items():
     wall = c['wall']; human = c['main human']
     print(f"\n## {key}: wall {wall/60:.0f} min, human wait {human/60:.0f} min, active {(wall-human)/60:.0f} min")
-    print('| bucket | minutes | % of active |'); print('|---|---|---|')
+    # Main-session rows are wall clock, so they divide by active time. Subagent rows are summed across agents
+    # running in parallel, so they divide by the subagent total — never compare a subagent row to a main row.
+    print('| bucket | minutes | % | of |'); print('|---|---|---|---|')
     act = max(wall - human, 1)
+    sub = max(sum(v for k, v in c.items() if k.startswith('ALL SUB ')), 1)
     rows = [(k, v) for k, v in c.items() if k not in ('wall', 'main human') and not k.startswith('spawns ')]
     for k, v in sorted(rows, key=lambda kv: -kv[1]):
         if v / 60 < 0.5: continue
-        print(f'| {k} | {v/60:.1f} | {v/act:.0%} |')
+        main_row = k.startswith('main ')
+        print(f"| {k} | {v/60:.1f} | {v/(act if main_row else sub):.0%} | {'active' if main_row else 'subagent total'} |")
     print('spawns: ' + ', '.join(f"{k[7:]} {v}" for k, v in c.items() if k.startswith('spawns ')))

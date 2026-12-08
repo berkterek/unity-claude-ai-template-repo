@@ -775,6 +775,21 @@ Two consequences, both load-bearing:
   catch them because a `.fbx` is binary. The bridge's pre-flight is the only detector. Restart
   the session instead.
 
+### Unity stays on MCP — not a CLI wrapper
+
+CLI wrappers such as [CLI-Anything](https://github.com/HKUDS/CLI-Anything) were evaluated on
+2026-12-08 and rejected, on measurement rather than taste. There is no Unity harness, and a
+generated one either runs batchmode (cannot open a project the Editor has open; a full Editor
+start per command) or bridges the live Editor, which is MCP again with an extra layer.
+`.claude/scripts/run-profile.py` on three downstream projects: Unity takes 30–40 % of subagent
+time, almost all of it the Editor running tests (`get_test_job`, avg 27 s) and recompiling
+(`refresh_unity`, avg 11.5 s) — work no transport shortens. The speed lever is test time
+(PlayMode → EditMode where a test allows it). Full numbers: `docs/incidents/mcp-and-framework.md`.
+
+`run-profile.py` counted parallel tool calls once per call until 2026-12-08 (1,295 of 1,987
+word-soda subagent transcripts summed to more time than they lasted). Tool-bucket ratios taken
+from it before that date are void; `module-metrics.py` was not affected.
+
 ---
 
 ## Usage Modes

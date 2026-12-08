@@ -42,6 +42,10 @@ This is a personal Unity development template for Claude Code. It enforces archi
   `UNITY_HOOK_MODE=warn`. → `docs/hook-profiles.md`
 - **MCP tool list is frozen at session start** — restart for a missing bridge; never substitute Bash (Blender socket,
   `unity command eval`). → `docs/incidents/mcp-and-framework.md`
+- **Unity stays on MCP — no CLI wrapper** (CLI-Anything rejected 2026-12-08, measured): Unity's share of subagent
+  time is test runs + compile, which no transport shortens. `run-profile.py` double-counted parallel tool calls
+  before 2026-12-08 — older tool-bucket ratios are void. → `docs/incidents/mcp-and-framework.md`,
+  `docs/incidents/token-cost-agent-startup.md`
 - **Scenes:** `Write`/`Edit` cannot touch `.unity` (`block-scene-edit.sh`); MCP (`manage_scene`, `manage_gameobject`,
   `manage_components`, `manage_build`) can — prefer MCP over listing manual Editor steps when connected.
 - **Scene swaps:** AppScope is `DontDestroyOnLoad` (on its `[Setup]` root), every swap is `LoadSceneMode.Single`
