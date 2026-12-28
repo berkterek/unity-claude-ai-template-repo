@@ -7,50 +7,54 @@ model-tier: normal
 # DLog — Usage Pattern
 
 ## Location
-`Assets/_Framework/Logging/`
+`com.berkterek.framework` package, `Logging/` — read-only from a game project
 Assembly: `FrameworkLogging` | Namespace: `Framework.Logging`
 
 ## Structure
 
 ```
-LogTag    → enum, identifies which system is logging
-DLog      → static wrapper, zero cost in production via [Conditional]
+LogTag    → struct carrying a name, identifies which system is logging
+DLog      → static wrapper; Log/Warning are stripped from release via [Conditional]
 ```
 
-## Available LogTags
+## Tags
+
+The framework ships its own tags only: `LogTag.General`, `EventBus`, `SaveLoad`, `DebugCommands`.
+
+When adding a new system, declare its tag in the game's own `GameLogTag` — never in the package:
 
 ```csharp
-public enum LogTag
+// _GameFolders/Scripts/Games/Concretes/Infrastructure/GameLogTag.cs
+using Framework.Logging;
+
+namespace Game.Concretes.Infrastructure
 {
-    General,   // general purpose
-    EventBus,  // EventBus subscribe/publish logs
-    SaveLoad   // save/load operations
+    public static class GameLogTag
+    {
+        public static readonly LogTag Puzzle = new("Puzzle");
+    }
 }
 ```
-
-When adding a new system, add a corresponding tag to the `LogTag` enum.
 
 ## Usage
 
 ```csharp
-DLog.Log(LogTag.General, "Message");
-DLog.Warning(LogTag.SaveLoad, "Warning message");
-DLog.Error(LogTag.EventBus, "Error message");
+DLog.Log(GameLogTag.Puzzle, "Message");
+DLog.Warning(GameLogTag.Puzzle, "Warning message");
+DLog.Error(GameLogTag.Puzzle, "Error message", exception);
 ```
 
 ## Enabling / Disabling Tags
 
-By default only `LogTag.General` is active. To enable or disable other tags at runtime:
+Every tag is active by default, including newly declared ones. To mute a noisy one at runtime:
 
 ```csharp
-DLog.Enable(LogTag.EventBus);   // enable EventBus logs
-DLog.Disable(LogTag.EventBus);  // disable EventBus logs
+DLog.Disable(LogTag.EventBus);  // mute EventBus logs
+DLog.Enable(LogTag.EventBus);   // bring them back
 ```
-
-This lets you see only the logs for the system you are currently debugging.
 
 ## Important Behavior
 
-- All methods are marked with `[Conditional("UNITY_EDITOR")]` and `[Conditional("DEVELOPMENT_BUILD")]`
-- In production builds (without `DEVELOPMENT_BUILD`) all DLog calls are stripped at compile time — zero runtime cost
+- `Log`, `Warning`, `Enable` and `Disable` are marked with `[Conditional("UNITY_EDITOR")]` and `[Conditional("DEVELOPMENT_BUILD")]` — stripped from release builds, zero runtime cost
+- `Error` is neither stripped nor muted by `Disable` — see `rules/logging.md` Card 4
 - Use `DLog` instead of `Debug.Log` directly so no logs leak into production

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 
 namespace Framework.Logging
 {
@@ -9,12 +8,11 @@ namespace Framework.Logging
     {
         #region Private Fields
 
-        // Seeded from the enum itself, deliberately: a tag added to LogTag is live the moment
-        // it is declared. A hand-written literal list here means a new tag is silent by default
-        // for Log/Warning — the call compiles, runs, matches nothing and returns, which reads as
-        // "logging is broken" rather than "this tag is off". See rules/logging.md Card 3.
-        private static readonly HashSet<LogTag> _enabledTags =
-            new(Enum.GetValues(typeof(LogTag)).Cast<LogTag>());
+        // Tracks the MUTED tags, deliberately, not the enabled ones: a tag declared in game code is
+        // live the moment it is used. An enabled list cannot know a game's tags, so each one would be
+        // silent by default for Log/Warning — the call compiles, runs, matches nothing and returns,
+        // which reads as "logging is broken" rather than "this tag is off". See rules/logging.md Card 3.
+        private static readonly HashSet<LogTag> _disabledTags = new();
 
         #endregion
 
@@ -24,7 +22,7 @@ namespace Framework.Logging
         [Conditional("DEVELOPMENT_BUILD")]
         public static void Log(LogTag tag, string message)
         {
-            if (!_enabledTags.Contains(tag))
+            if (_disabledTags.Contains(tag))
             {
                 return;
             }
@@ -36,7 +34,7 @@ namespace Framework.Logging
         [Conditional("DEVELOPMENT_BUILD")]
         public static void Warning(LogTag tag, string message)
         {
-            if (!_enabledTags.Contains(tag))
+            if (_disabledTags.Contains(tag))
             {
                 return;
             }
@@ -44,7 +42,7 @@ namespace Framework.Logging
             UnityEngine.Debug.LogWarning($"[{tag}] {message}");
         }
 
-        // Deliberate and load-bearing: NO [Conditional] and NO _enabledTags gate on Error.
+        // Deliberate and load-bearing: NO [Conditional] and NO _disabledTags gate on Error.
         // An error is a defect report, not a diagnostic — it must survive into release
         // builds and must never be silenced by DLog.Disable(tag). Do not "tidy" these back in.
         public static void Error(LogTag tag, string message)
@@ -52,7 +50,7 @@ namespace Framework.Logging
             UnityEngine.Debug.LogError($"[{tag}] {message}");
         }
 
-        // Deliberate and load-bearing: NO [Conditional] and NO _enabledTags gate on Error.
+        // Deliberate and load-bearing: NO [Conditional] and NO _disabledTags gate on Error.
         // An error is a defect report, not a diagnostic — it must survive into release
         // builds and must never be silenced by DLog.Disable(tag). Do not "tidy" these back in.
         //
@@ -69,14 +67,14 @@ namespace Framework.Logging
         [Conditional("DEVELOPMENT_BUILD")]
         public static void Enable(LogTag tag)
         {
-            _enabledTags.Add(tag);
+            _disabledTags.Remove(tag);
         }
 
         [Conditional("UNITY_EDITOR")]
         [Conditional("DEVELOPMENT_BUILD")]
         public static void Disable(LogTag tag)
         {
-            _enabledTags.Remove(tag);
+            _disabledTags.Add(tag);
         }
 
         #endregion

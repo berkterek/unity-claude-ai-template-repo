@@ -2,6 +2,16 @@
 
 All notable changes to `com.berkterek.framework`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] - 2026-12-29
+
+### Changed
+- **Breaking:** `LogTag` is a `readonly struct` carrying a name instead of an enum, so a game declares its own
+  tags in its own code: `public static readonly LogTag Puzzle = new("Puzzle");`. `LogTag.General` and the other
+  existing members work unchanged as arguments. No longer possible: `switch` cases, default parameter values and
+  attribute arguments on a tag, `Enum.*` calls and int casts, and serializing a `LogTag` field in the Inspector.
+- `DLog` tracks muted tags instead of enabled ones: every tag, including a game's, is live until
+  `DLog.Disable(tag)`.
+
 ## [0.3.0] - 2026-11-18
 
 ### Added

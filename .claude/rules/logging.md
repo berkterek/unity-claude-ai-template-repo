@@ -35,7 +35,7 @@ public sealed class ScoreService : IScoreService
 {
     public void AddScore(int amount)
     {
-        DLog.Log(LogTag.Score, $"score += {amount}");
+        DLog.Log(GameLogTag.Score, $"score += {amount}");   // the game's own tag — Card 3
     }
 }
 ```
@@ -80,34 +80,37 @@ them.
 
 ---
 
-### Card 3: One `LogTag` Per Domain — And Enable It
+### Card 3: One Tag Per Domain — Declared in Game Code, Never in the Package
 
 **WHEN:** A new domain starts logging.
 
 **WRONG:**
 ```csharp
 DLog.Log(LogTag.General, "[Audio] clip missing");   // General is the catch-all; the tag now means nothing
+DLog.Log(new LogTag("Audio"), "clip missing");      // inline name: a typo is a second tag, and nothing reports it
 ```
 
 **RIGHT:**
 ```csharp
-// _Framework/Logging/LogTag.cs
-public enum LogTag { General, EventBus, SaveLoad, Audio }
+// _GameFolders/Scripts/Games/Concretes/Infrastructure/GameLogTag.cs — the game's one tag list
+public static class GameLogTag
+{
+    public static readonly LogTag Audio = new("Audio");
+}
 
-DLog.Log(LogTag.Audio, "clip missing");
+DLog.Log(GameLogTag.Audio, "clip missing");
 ```
 
-**GOTCHA:** Adding the enum member is only half the job — a tag absent from `DLog._enabledTags` is silent
-from the moment it is added. The call compiles, runs, matches nothing, and returns, with no error and no
-warning; it reads as "logging is broken", not "this tag is off", and it is the single most likely way to
-lose a log you were sure you wrote. `/setup-project` seeds `_enabledTags` from `Enum.GetValues(typeof(LogTag))`,
-so **adding the enum member is the whole job** — a new tag is live the moment it is declared, and there is no
-second place to forget. `Log`/`Warning` are `[Conditional]` on Editor/development builds, so an enabled tag
-costs nothing in release; `DLog.Disable(tag)` mutes a noisy domain during a session.
+**GOTCHA:** `LogTag` is a struct carrying a name (framework 0.4.0+), so **declaring the field is the whole
+job** — `DLog` tracks the *muted* tags, so a new tag is live at once and there is no second place to forget.
+`LogTag` itself holds only the framework's own tags (`General`, `EventBus`, `SaveLoad`, `DebugCommands`); never
+edit the package, or its copy under `Library/PackageCache/`, to add a game's domain. Two tags with the same name
+are the same tag. `Log`/`Warning` are `[Conditional]` on Editor/development builds, so a live tag costs nothing
+in release; `DLog.Disable(tag)` mutes a noisy domain during a session. A tag is not a constant: no `switch` case,
+default parameter or attribute argument.
 
-A project generated before 2026-09-02 has a literal list instead and still has the trap — check the file
-before trusting this. The literal list was the first attempt at this fix and it was the wrong one: it
-repaired the three members that existed and left the trap armed for the fourth.
+A project on framework 0.3.0 or older has a closed `LogTag` enum and cannot declare a tag — update the package
+pin in `Packages/manifest.json` first.
 
 ---
 
@@ -150,7 +153,7 @@ and nearly all game logic runs inside subscribers — so every subscriber except
 and compiled out of release at the same time. Two independent mechanisms had to fail together, which is why
 neither was noticed alone.
 
-Both halves are closed in the generated code now (the tag set is derived from the enum, and `Error` is
+Both halves are closed in the framework now (every tag is live unless muted, and `Error` is
 unconditional), so this reads as history rather than a live defect. It is kept because the *asymmetry* it
 justifies is still there and still looks like an oversight to anyone tidying `DLog.cs` — and because it is
 the reason `EventBus.Publish` carries the only `catch (Exception)` this codebase permits: the bus cannot
@@ -186,9 +189,9 @@ configuration — exists. Do not widen this carve-out to ordinary services.
 
 | Mistake | Solution |
 |---------|----------|
-| `Debug.Log` in a service, handler, controller or view | `DLog.Log(LogTag.<Domain>, ...)` (Card 1) |
+| `Debug.Log` in a service, handler, controller or view | `DLog.Log(GameLogTag.<Domain>, ...)` (Card 1) |
 | `DLog` inside a custom inspector or EditorWindow | `UnityEngine.Debug` — Editor code is exempt (Card 2) |
-| Reusing `LogTag.General` for a real domain | Add a domain member to the enum (Card 3) |
-| Adding a `LogTag` member and expecting output | It is disabled by default — enable it too (Card 3) |
+| Reusing `LogTag.General` for a real domain | Declare a field in `GameLogTag` (Card 3) |
+| Editing the framework's `LogTag` to add a game domain | Declare it in `GameLogTag`; package edits are lost on the next resolve (Card 3) |
 | A catch or guard that returns a default with no log | Log the fallback with `DLog.Error` (Card 4) |
 | Passing `exception.Message` to `DLog.Error` instead of the exception | Use the 3-arg overload — `Message` alone loses file and line (Card 4) |

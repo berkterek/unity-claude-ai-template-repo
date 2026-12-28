@@ -144,9 +144,9 @@ $VIOLATIONS
 Use DLog — it is [Conditional]-stripped from release builds and filtered per domain:
 
     using Framework.Logging;
-    DLog.Log(LogTag.<Domain>, message);      // Warning / Error for the other levels
+    DLog.Log(GameLogTag.<Domain>, message);      // Warning / Error for the other levels
 
-Add a LogTag member for the domain if it has none, and enable it — a new tag is silent by default.
+If the domain has no tag, declare one in the game's GameLogTag class — never in the framework package.
 Exempt: Editors/, Tests/, code inside #if UNITY_EDITOR, and the Debug.LogError null-guard that
 bootstrap-pattern.md mandates in *Module.cs / AppScope.cs / GameScope.cs.
 

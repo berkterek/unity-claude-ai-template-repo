@@ -136,7 +136,7 @@ evidence about anything below** — every item here is a judgment the hook canno
 - [ ] **First-launch branch is actually tested**: a test that only runs against an existing save never executes the no-save path. If the no-save branch has no test → **FAIL** (Card 6).
 - [ ] **Deviation from `unity-async.md` recorded, not assumed**: save/load is synchronous on purpose. If this change widens I/O (cloud, large blobs, per-frame autosave) without a decision record, → **FAIL** (Card 9).
 - [ ] **No silent fallback**: a catch or guard that returns a default without logging it → **FAIL** (`rules/logging.md` Card 4). `DLog.Error` does survive into release builds (unlike `Log`/`Warning`), so a log line there is real evidence — but if the caught object is an exception, the three-argument overload must be used; `exception.Message` alone loses file and line.
-- [ ] **A new `LogTag` is enabled, not just declared**: `_enabledTags` ships with `General` only, so a newly added tag is silent from birth. Declared but never enabled → **FAIL** (Card 3).
+- [ ] **A domain's log tag is a `GameLogTag` field**: `LogTag.General` used for a real domain, or an inline `new LogTag("…")` at a call site → **FAIL** (Card 3). A declared tag is live by default — do not ask for a `DLog.Enable` call.
 
 ### UI Compliance (CRITICAL — blocks PASS)
 - [ ] All UI elements under a Canvas use RectTransform, NOT plain Transform

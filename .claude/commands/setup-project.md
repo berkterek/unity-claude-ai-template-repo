@@ -335,7 +335,7 @@ Add this dependency to `Packages/manifest.json` — one line, alongside the pack
 already checked:
 
 ```json
-"com.berkterek.framework": "https://github.com/berkterek/unity-claude-ai-template-repo.git?path=/packages/framework#framework/v0.3.0"
+"com.berkterek.framework": "https://github.com/berkterek/unity-claude-ai-template-repo.git?path=/packages/framework#framework/v0.4.0"
 ```
 
 Then:
@@ -348,7 +348,7 @@ Then:
    `FrameworkLogging` and `FrameworkSaveLoadSystems` by name; if the package is absent those
    references resolve to nothing and every game file fails with `CS0246`.
 
-**Pin a tag, never a branch.** `#framework/v0.3.0` is reproducible; a bare branch name means
+**Pin a tag, never a branch.** `#framework/v0.4.0` is reproducible; a bare branch name means
 the framework silently changes under a project whenever this repo moves.
 
 **Updating later** is editing the version in that one line. Do not vendor the package into
@@ -1268,8 +1268,8 @@ Add these entries manually — see .claude/docs/setup-checklist.md for the exact
 - check-playtest-drift.sh (PostToolUse, Edit|Write matcher) — same
 
 ### Debug commands
-- The framework pin is `#framework/v0.3.0`: the tag must exist on the template repo
-  (`git tag framework/v0.3.0 && git push origin framework/v0.3.0` — the template owner does this once).
+- The framework pin is `#framework/v0.4.0`: the tag must exist on the template repo
+  (`git tag framework/v0.4.0 && git push origin framework/v0.4.0` — the template owner does this once).
 - If srdebugger=yes: Project Settings → Player → Scripting Define Symbols → add `SRDEBUGGER_ENABLED`
   (every platform you test on). Without it the panel bridge is not compiled and nothing reports it.
 ```

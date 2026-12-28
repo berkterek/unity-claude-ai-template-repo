@@ -228,7 +228,7 @@ path-scoped and loads as described in [What loads when](#what-loads-when). Each 
 | `csharp-unity.md` | Naming, namespaces, #region, null checks, UniTask, encapsulation; namespace collision rule (`Game.Concretes.<Domain>` vs UnityEngine aliases) |
 | `performance.md` | Zero-alloc hot paths, caching, pooling, draw calls, UI canvas; material folder structure (`Arts/Materials/<Domain>/`); mesh folder structure (`Arts/Models/<Domain>/` — Blender exports land here); shader file structure (`_GameFolders/Arts/Shaders/`); URP shader rule (Standard forbidden) |
 | `serialization.md` | FormerlySerializedAs, Unity null checks, SerializeReference |
-| `logging.md` | Runtime game code logs through `DLog`, never `UnityEngine.Debug` (Editor/test code keeps `Debug`); one `LogTag` per domain and it must be **enabled** — a new tag is silent by default for `Log`/`Warning`, while `Error` is deliberately neither stripped nor tag-filtered; an error path never falls back without logging, and a caught exception is passed as an object, not `.Message` |
+| `logging.md` | Runtime game code logs through `DLog`, never `UnityEngine.Debug` (Editor/test code keeps `Debug`); one tag per domain, **declared in the game's `GameLogTag`, never in the package** — live by default; `Error` is deliberately neither stripped nor tag-filtered; an error path never falls back without logging, and a caught exception is passed as an object, not `.Message` |
 | `save-load.md` | `ISaveLoadService`/`ISaveLoadDal` chain (never `PlayerPrefs`/`File` in game code); `*SaveData` = `[Serializable]` **class** with `int Version` (never a struct — the DAL's `object` parameter boxes it); `*SaveData` vs `*Model` split; `SaveKeyHelper` key contract, one key per domain; `HasKey`→`Load`→config-default read path; atomic write (temp file + `File.Replace`); corrupt-save fallback catches `JsonException`, never `Exception` |
 | `unity-lifecycle.md` | Editor guards, platform defines, lifecycle order, threading, Time, `.meta` files |
 | `unity-async.md` | UniTask, no coroutines, CancellationToken, DontDestroyOnLoad |
@@ -700,8 +700,7 @@ Full working code: `.claude/skills/systems/ui-toolkit/SKILL.md` → "Screens, Po
 > **Status (2026-09-30): ready to start, with one blocker.** `/setup-project` does not reference R3 in
 > the generated assemblies, so the first screen with a ViewModel — and its EditMode test — will not
 > compile until the Games asmdef references R3 and the NSubstitute test asmdefs list `R3.dll`.
-> Known, non-blocking gaps: the framework's closed `LogTag` enum (the skill logs with
-> `LogTag.General` for now); four transition behaviours marked "not yet measured" in Card 14, to be
+> Known, non-blocking gaps: four transition behaviours marked "not yet measured" in Card 14, to be
 > verified in the first adopting project; no list-screen (shop/inventory) pattern yet; and an existing
 > HUD's animations have to be mapped to USS or C# tweens by hand.
 
@@ -724,14 +723,14 @@ It is now a UPM package living at `packages/framework/` in this repository, and 
 consumes it with one line in `Packages/manifest.json`:
 
 ```json
-"com.berkterek.framework": "https://github.com/berkterek/unity-claude-ai-template-repo.git?path=/packages/framework#framework/v0.1.0"
+"com.berkterek.framework": "https://github.com/berkterek/unity-claude-ai-template-repo.git?path=/packages/framework#framework/v0.4.0"
 ```
 
 It carries four assemblies — `FrameworkEvents`, `FrameworkLogging`, `FrameworkSaveLoadSystems`
 and the Editor-only `FrameworkEditor` — each with its own `.asmdef` and its own
 `ARCHITECTURE.md`, plus `SERIALIZED_OPS_MANIFEST.md`, the input contract for the applier.
 
-`FrameworkSaveLoadSystems` ships two `ISaveLoadDal` backends: `LocalSaveLoadDal` (file system, atomic write) and `PlayerPrefsSaveLoadDal` (one PlayerPrefs string per key; no atomic swap, so it flushes on every save). Both share the corrupt-save contract — log, return `default`. The package is at `0.2.0` in `package.json`.
+`FrameworkSaveLoadSystems` ships two `ISaveLoadDal` backends: `LocalSaveLoadDal` (file system, atomic write) and `PlayerPrefsSaveLoadDal` (one PlayerPrefs string per key; no atomic swap, so it flushes on every save). Both share the corrupt-save contract — log, return `default`. The package is at `0.4.0` in `package.json`.
 
 **Why it changed, measured rather than argued.** For a while both channels existed: generated
 blocks inside `setup-project.md` and a hand-exported `Framework.unitypackage`. They were
@@ -743,7 +742,7 @@ gzipped tar, so no content hook, no asmdef validator and no compile probe can re
 
 Three rules follow, and all three are the point:
 
-- **Pin a tag, never a branch.** `#framework/v0.1.0` is reproducible; a bare branch name means
+- **Pin a tag, never a branch.** `#framework/v0.4.0` is reproducible; a bare branch name means
   the framework changes under a project whenever this repo moves.
 - **Never vendor it into `Assets/`.** A copy under `Assets/` stops receiving fixes and nothing
   reports that it has stopped — which is the failure above, reconstructed by hand. A

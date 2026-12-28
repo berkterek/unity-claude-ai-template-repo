@@ -958,7 +958,7 @@ namespace Game.Concretes.UI
                 bool timedOut = await done.Task.AttachExternalCancellation(ct).TimeoutWithoutException(SafetyTimeout);
                 if (timedOut)
                 {
-                    DLog.Warning(LogTag.General, $"No transition end on '{element.name}' for '{stateClass}' — is an anim-* class on it?");
+                    DLog.Warning(GameLogTag.UI, $"No transition end on '{element.name}' for '{stateClass}' — is an anim-* class on it?");
                 }
             }
             finally
@@ -971,10 +971,9 @@ namespace Game.Concretes.UI
 }
 ```
 
-`LogTag.UI` does **not exist yet**: the framework package's `LogTag` enum is closed (`General`,
-`EventBus`, `SaveLoad`) and `DLog` accepts nothing else, so a game cannot add a domain tag today even
-though `logging.md` Card 3 asks for one. Until the package offers a game-side tag, use
-`LogTag.General` in these three calls. The warning is the diagnostic for the most
+`GameLogTag.UI` is the game's own tag: declare `public static readonly LogTag UI = new("UI");` in
+`Concretes/Infrastructure/GameLogTag.cs` (`logging.md` Card 3; needs framework 0.4.0+) and add
+`using Game.Concretes.Infrastructure;` to each file that logs with it. The warning is the diagnostic for the most
 common authoring mistake — a screen whose root has no `anim-*` class simply appears/disappears after
 one second.
 
@@ -1161,7 +1160,7 @@ namespace Game.Concretes.UI
         private bool TryGet(Type type, out IScreen screen)
         {
             if (_screens.TryGetValue(type, out screen)) return true;
-            DLog.Error(LogTag.General, $"{type.Name} is not registered — is it a [SerializeField] on this scene's scope?");
+            DLog.Error(GameLogTag.UI, $"{type.Name} is not registered — is it a [SerializeField] on this scene's scope?");
             return false;
         }
 
@@ -1223,7 +1222,7 @@ public sealed class SettingsView : ScreenView
         Screens.BackAsync(destroyCancellationToken).Forget(ex =>
         {
             if (ex is OperationCanceledException) return;
-            DLog.Error(LogTag.General, "Back navigation failed.", ex);
+            DLog.Error(GameLogTag.UI, "Back navigation failed.", ex);
         });
 }
 

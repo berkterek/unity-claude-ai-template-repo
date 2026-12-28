@@ -7,23 +7,22 @@ filtered by domain and stripped from release builds without deleting the call si
 ## Boundary
 Wraps the engine's console and nothing else — no file sink, no upload, no severity policy
 beyond the three levels it offers. It knows no game type and holds no state other than the
-set of enabled tags, which is why every other framework assembly may reference it and it
+set of muted tags, which is why every other framework assembly may reference it and it
 may reference none of them. Editor-only tooling and tests deliberately do **not** log
 through here: their output must never be filterable by runtime state, and they never ship,
 so the stripping this assembly exists for buys them nothing.
 
 ## How to extend
-A new domain gets a new member on the tag enum and nothing else — the enabled set is built
-from the enum itself at startup, so a tag is live the moment it is declared and there is no
-second place to forget. The tags declared here are framework-level only; a tag naming one
-game's own domain is noise in every other project that consumes this package, so those are
-declared on the game side. Resist adding a tag for a sub-part of a domain that already has
+A tag is a small value carrying a name, so a game declares its own in its own code and this
+package is never edited for it. Only muted tags are tracked, so a tag is live the moment it
+is declared and there is no second place to forget. The tags declared here are
+framework-level only; one game's domain is noise in every other project. Resist adding a tag for a sub-part of a domain that already has
 one; the filter is only useful while the tags stay few enough to reason about. A new
 severity level is a design decision, not an addition: the asymmetry described below is the
 whole design, and a fourth level has to say which side of it it falls on.
 
 ## Gotchas
-The two lower levels are compiled out of release builds and gated on the enabled tag set.
+The two lower levels are compiled out of release builds and gated on the muted tag set.
 The error level is **neither**, and that is deliberate rather than an oversight: an error is
 a defect report, not a diagnostic, so it must survive into release and must never be
 silenced by turning a domain off. Anyone tidying this file will see the inconsistency

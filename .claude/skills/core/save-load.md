@@ -99,11 +99,10 @@ boundary is in the right place (`rules/architecture.md` Card 2.1).
 
 ## Logging
 
-Save/load operations log under `LogTag.SaveLoad`. `Log` and `Warning` are tag-filtered and `_enabledTags`
-ships with `General` only, so enable the tag to see them:
+Save/load operations log under `LogTag.SaveLoad`. Every tag is live by default; to mute them:
 
 ```csharp
-DLog.Enable(LogTag.SaveLoad);
+DLog.Disable(LogTag.SaveLoad);
 ```
 
 `DLog.Error` is neither filtered nor stripped — see `rules/logging.md` Card 4.
