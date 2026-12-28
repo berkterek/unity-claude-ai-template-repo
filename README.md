@@ -726,9 +726,23 @@ consumes it with one line in `Packages/manifest.json`:
 "com.berkterek.framework": "https://github.com/berkterek/unity-claude-ai-template-repo.git?path=/packages/framework#framework/v0.4.0"
 ```
 
-It carries four assemblies — `FrameworkEvents`, `FrameworkLogging`, `FrameworkSaveLoadSystems`
-and the Editor-only `FrameworkEditor` — each with its own `.asmdef` and its own
-`ARCHITECTURE.md`, plus `SERIALIZED_OPS_MANIFEST.md`, the input contract for the applier.
+It carries `FrameworkEvents`, `FrameworkLogging`, `FrameworkSaveLoadSystems`, the dev-only
+`FrameworkDebugCommands` (plus its optional SRDebugger adapter) and the Editor-only
+`FrameworkEditor`, each with its own `.asmdef`, plus `SERIALIZED_OPS_MANIFEST.md`, the input
+contract for the applier.
+
+A game extends the package from its own code, never by editing it: its own `IEvent` structs, its
+own `ISaveLoadDal`, its own debug command containers, and — from `0.4.0` — its own log tags:
+
+```csharp
+// _GameFolders/Scripts/Games/Concretes/Infrastructure/GameLogTag.cs
+public static class GameLogTag
+{
+    public static readonly LogTag Puzzle = new("Puzzle");
+}
+
+DLog.Log(GameLogTag.Puzzle, "hive docked");
+```
 
 `FrameworkSaveLoadSystems` ships two `ISaveLoadDal` backends: `LocalSaveLoadDal` (file system, atomic write) and `PlayerPrefsSaveLoadDal` (one PlayerPrefs string per key; no atomic swap, so it flushes on every save). Both share the corrupt-save contract — log, return `default`. The package is at `0.4.0` in `package.json`.
 
@@ -746,7 +760,8 @@ Three rules follow, and all three are the point:
   the framework changes under a project whenever this repo moves.
 - **Never vendor it into `Assets/`.** A copy under `Assets/` stops receiving fixes and nothing
   reports that it has stopped — which is the failure above, reconstructed by hand. A
-  project-specific change belongs in the package with a new tag, or in game code.
+  project-specific change belongs in game code; a change every project needs goes into the
+  package with a new tag.
 - **Edit it here.** `packages/framework/` is plain `.cs` on disk, so this repo's own tooling
   can see it: `.claude/tests/setup-compile-probe/` compiles it against the generated game code
   via a `file:` reference, which is why the probe must be re-run after any change under
@@ -1836,7 +1851,7 @@ Arts/
 - `Games/Abstracts/` = interfaces and abstract base classes ONLY — no concrete implementations
 - `Games/Concretes/` = ALL concrete classes, both pure C# (MoveHandler, DamageHandler) and MonoBehaviours — organized by domain (Players/, Enemies/, Audio/…), never by layer
 - Only valid top-level folders under `Scripts/`: `Games/`, `Tests/`, `Editors/` — never create `Config/`, `GameUnity/`, `Game/` or other folders alongside `Games/`. A fourth folder is legitimate only when it needs its own `.asmdef` (assembly flags are per-assembly, so an assembly boundary is a folder boundary); it must then be declared in `.claude/path-allowlist.txt` **and** added to the table in `rules/architecture.md`. "The hook did not complain" is never a reason — the rule is fail-closed and validated at plan time by `.claude/scripts/validate-plan-paths.sh` — at Step 0b in `/orchestrate` (before SCOPE_GATE), and at the SAVE step in `/create-plan` and `/plan-module` (see Plan-Time Validation)
-- Every framework subfolder has its own `.asmdef` — never a single root-level assembly covering all subfolders. Those four assemblies come from the `com.berkterek.framework` package and are referenced by name; do not re-create them under `Assets/_Framework/`
+- Every framework subfolder has its own `.asmdef` — never a single root-level assembly covering all subfolders. Those assemblies come from the `com.berkterek.framework` package and are referenced by name; do not re-create them under `Assets/_Framework/`
 - Inspector references on a prefab or ScriptableObject are assigned with the framework's **SerializedOps applier** (`Tools/Framework/Apply Serialized Ops`, driven by MCP `execute_menu_item` over a JSON manifest) — never by writing a throwaway `[InitializeOnLoad]` Editor script, which `check-no-throwaway-editor-script.sh` blocks. Contract: `packages/framework/Editors/SERIALIZED_OPS_MANIFEST.md`
 - All prefabs under `_GameFolders/Prefabs/<Domain>/` (`Bootstrap/`, `CoreObjects/`, `Enemies/`, `UI/Canvases/`, `VFX/`, `Environment/`…); shared-base objects use Prefab Variants; all Canvas prefabs are Prefab Variants of `BaseCanvas`
 - All material assets (.mat) under `Arts/Materials/<Domain>/` — never inside `Prefabs/`; shader files (.shader / .shadergraph) under `_GameFolders/Arts/Shaders/`; never use Built-in Standard shader in a URP project — use the `unity-shader-dev` agent for shader authoring (automatically routes to HLSL or ShaderGraph based on complexity); use the `unity-particle-designer` agent for particle VFX (`Arts/Materials/VFX/` + `_GameFolders/Prefabs/VFX/` + pooling)

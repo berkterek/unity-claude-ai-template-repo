@@ -1,6 +1,6 @@
 # PLAN — Framework Package Fixes
 
-**Status:** items 1-2 and 7 open, 3/5/6 already fixed upstream · **Created:** 2026-09-02
+**Status:** items 1-8 done in the package (0.4.0); open: push the `framework/v0.4.0` tag (item 8) · **Created:** 2026-09-02 · **Updated:** 2026-12-29
 **Source:** `Framework.unitypackage` (stale) reconciled against `piggy-doku-repo/PiggyDoku/Assets/_Framework` (current)
 
 The `_Framework/Logging/` and `_Framework/SaveLoadSystems/` files were adopted from an existing
@@ -145,6 +145,8 @@ change locally.
 
 A project generated before this date keeps the old one-member seed; widening it there is a two-line edit.
 
+**Superseded 2026-12-29 by item 8:** there is no enabled list any more. `DLog` tracks muted tags.
+
 ---
 
 ## 5. `SaveLoadManager` should be `SaveLoadService` — FIXED upstream
@@ -178,7 +180,10 @@ trusting it.
 
 ---
 
-## 7. `PlayerPrefsSaveLoadDal` does not exist yet
+## 7. `PlayerPrefsSaveLoadDal` does not exist yet — DONE in 0.2.0
+
+> Shipped in `packages/framework/SaveLoadSystems/` with the Card 8 `catch (JsonException)` and a flush on every
+> save. The text below is the original request.
 
 **File:** new — `_Framework/SaveLoadSystems/PlayerPrefsSaveLoadDal.cs` · **Rule:** `rules/save-load.md` Card 1
 
@@ -225,3 +230,35 @@ through `Configure()`, and the game does not open. Whichever backend is written 
 its Card 6 default branch exactly as a first-run player does. `catch (Exception)` is separately forbidden.
 
 That repo's file is a usable starting point for the shape, not for the error handling.
+
+---
+
+## 8. `LogTag` is a closed enum, so a game cannot add its own tag — DONE in 0.4.0, tag not pushed
+
+**File:** `packages/framework/Logging/LogTag.cs`, `DLog.cs` · **Rule:** `rules/logging.md` Card 3
+
+Moving the framework from `Assets/` into a package closed the enum: a game can no longer edit it, while Card 3
+still told it to. Found in BuildVoxel, 2026-12-29. `LogTag` is now a `readonly struct` carrying a name; a game
+declares its tags in `Concretes/Infrastructure/GameLogTag.cs`, and `DLog` tracks muted tags so a declared tag is
+live at once. Breaking changes: `packages/framework/CHANGELOG.md` → 0.4.0.
+
+**Verified:** 9 behaviour checks in a throwaway .NET harness (not kept in the repo), `setup-compile-probe` 0
+errors on 6000.3.16f1. Not verified: a run inside a real game project.
+
+**The other package parts were checked for the same defect (2026-12-29); none has it:**
+
+| Part | How a game extends it without editing the package |
+|---|---|
+| Events | its own `IEvent` structs; no central list |
+| SaveLoad | free string keys and types; its own `ISaveLoadDal` for another backend |
+| DebugCommands | registers its own containers; `DebugCommandKind` is an enum, but it names member kinds, not game domains |
+| SerializedOps | fixed set of property types in `setValue` (no `Quaternion`, `Rect`); these are Unity types, and an unsupported one fails loudly. Left as is until a project needs one |
+
+**Open:**
+- [ ] Push the `framework/v0.4.0` tag. On 2026-12-29 the remote had **no** tags at all, so the pin `/setup-project`
+  writes does not resolve until this is done.
+- [ ] Move BuildVoxel's pin from commit `8b0a123` to `framework/v0.4.0`.
+
+**Not planned:** `room-sort` (39 tags) and `JellySlicer` (15 tags) still carry a copied `Assets/_Framework` with
+their own enum members. They work; moving them to the package also means moving those tags to `GameLogTag`, which
+is only worth doing together with another framework fix they need.
