@@ -10,6 +10,7 @@ Each agent's `model:` frontmatter follows **role level**, not domain (full rule:
 
 - **Lead (Opus)** — decides / reviews / critiques / plans: `unity-critic`, `debugger`, `unity-developer`, `reviewer`, `unity-reviewer`, `debate-proposer`, `debate-critic`, `debate-moderator`
 - **Scanner (Haiku)** — mechanical read-only scan: `unity-scout`, `unity-linter`
+- **Specialist (Fable)** — 3D modelling in Blender: `blender-modeler`
 - **Worker (Sonnet)** — everything else (writers, testers, setup, fixers, builders, including `lean-planner` and `coder`)
 
 This table is the source of truth — keep each `.md` frontmatter in sync with the list above.
@@ -36,6 +37,7 @@ This table is the source of truth — keep each `.md` frontmatter in sync with t
 | `unity-scene-builder` | `unity-scene-builder` | Scene composition via MCP — hierarchy, lighting, camera, volumes |
 | `graphics-setup-agent` | `graphics-setup-agent` | Creates URP Pipeline Assets (Low/Medium/High) for mobile or pc, configures Renderer Data, wires Quality Settings via MCP |
 | `audio-clip-agent` | `audio-clip-agent` | Scans AudioClip assets, categorizes them, applies optimized import settings via temp Editor script + MCP |
+| `blender-modeler` | `blender-modeler` | Models, UV-unwraps and exports 3D assets in a live Blender via `mcp__blender__*`. Runs on Fable; all work that creates or changes geometry in Blender goes here, not in the main session |
 | `package-analyzer` | `package-analyzer` | Read-only analyst — walks `Packages/manifest.json` + each package directory, detects prefabs and APIs, and returns skill drafts as JSON for `/discover` to write. Compliance scan catches all singleton variants (`Instance`, `_instance`, `Current`/`Shared`/`Main`/`Default`, `GetInstance()`, `DontDestroyOnLoad`) and emits Adapter pattern boilerplate (interface + adapter class + AppScope registration + NSubstitute mock line) for each. `test-strategy.md` gains a mandatory Mock Requirements section when singletons are detected. |
 | `unity-linter` | `unity-linter` | Static analysis pass — naming, regions, hook-rule compliance |
 | `unity-security-reviewer` | `unity-security-reviewer` | Security audit — data exposure, serialization risks, network surface |
