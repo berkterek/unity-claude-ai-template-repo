@@ -55,7 +55,7 @@ Match the failure to the fix before reaching for a fallback:
 
 ### When to use Claude Fable
 
-**Fable is allowed when the work needs it; it is not a default** (user decision, 2026-12-29). `blender-modeler` runs on it permanently. For anything else, choose it per task — a hard one-off session, or an agent spawned with `model: "fable"` — when Opus is not good enough or the user asks for it. Do not make it the default of another agent or command without asking the user.
+**Fable is allowed when the work needs it; it is not a default** (user decision, 2026-12-29). `blender-modeler` and `ui-mockup-designer` run on it permanently, by the user's choice. For anything else, choose it per task — a hard one-off session, or an agent spawned with `model: "fable"` — when Opus is not good enough or the user asks for it. Do not make it the default of another agent or command without asking the user.
 
 Why it is not a default tier: it costs 2.5× Opus 5.5 ($10/$50 vs $4/$20 per MTok — and 5× Sonnet 5.5), thinking is always on (the `thinking` parameter is rejected), single requests on hard tasks can run for many minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* execution — overnight refactors, one-shot whole-system builds, no human in the loop.
 
@@ -78,7 +78,7 @@ Each agent's `model:` frontmatter follows **role level**, not domain. Orchestrat
 | **Lead** | Decides, reviews, critiques, plans architecture | **Opus** | `unity-critic`, `debugger`, `unity-developer`, `reviewer`, `unity-reviewer`, `debate-proposer`, `debate-critic`, `debate-moderator` |
 | **Worker** | Executes a defined task (write code/test, build, set up, migrate, fix, lean plan) | **Sonnet** | all others, incl. `coder`, `unity-coder`, `lean-planner`, `tester`, `migrator`, … |
 | **Scanner** | Mechanical read-only scan (lint, locate files, pattern-match) | **Haiku** | `unity-scout`, `unity-linter` |
-| **Specialist** | 3D modelling in Blender | **Fable** | `blender-modeler` |
+| **Specialist** | Visual design: 3D modelling in Blender, UI/UX mockups | **Fable** | `blender-modeler`, `ui-mockup-designer` |
 
 **Command spawn rule:** every agent spawned inside a command must carry an explicit `model` so it never silently inherits the session model. Pinned examples: `Plan` subagent → `opus`; `Explore` → `haiku`; `/search` action router → `haiku`. The `FORCE_HAIKU_TIER` / `FORCE_OPUS_TIER` flags in `/fix`, `/fix-deep`, `/implement`, `/orchestrate` override worker tier per run.
 
