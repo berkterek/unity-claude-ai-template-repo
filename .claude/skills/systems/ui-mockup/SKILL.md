@@ -9,6 +9,10 @@ globs: ["docs/ui/mockups/**"]
 > **Project rule first:** `rules/ui-toolkit-runtime.md` → "Design Workflow → Mockup → Approval → Build". This
 > skill is the *how* of step 1–2 there. Where they disagree, the rule wins. Read the rule's Cards 2, 6, 8 and 14 first.
 
+> **Who draws it:** the `ui-mockup-designer` agent (runs on Fable). Any other agent or the main session spawns it
+> instead of drawing or revising a mockup itself. The main session publishes the draft for review, passes the user's
+> feedback back to the same agent, and tells it when the user has approved.
+
 A mockup here is a **spec the port is checked against**, not a pretty picture. If it uses something USS
 cannot do, the screen gets redesigned during the port — the exact failure this skill exists to prevent.
 
@@ -100,7 +104,7 @@ One self-contained `<Screen>.html` — no external CSS/JS/fonts beyond what the 
 1. Publish the mockup as an Artifact; the human opens it at phone width.
 2. Iterate on **their** words. Do not "improve" an element they did not mention.
 3. Approval is an explicit statement. Silence and "looks fine, but…" are not approval.
-4. On approval save `docs/ui/mockups/<Screen>.html` and a `<Screen>.png` per state, commit them, and only
+4. On approval save `docs/ui/mockups/<Screen>.html` and one `<Screen>.png` of the whole sheet, commit them, and only
    then start the View/UXML/USS. The builder reads the file; it does not work from a description of it.
 5. Closing the screen task = Play mode at both widths, beside the PNG (Card 10).
 

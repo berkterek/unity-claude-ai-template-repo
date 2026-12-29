@@ -585,8 +585,9 @@ No screen is built before its mockup is approved, and the approved mockup is a *
 the thing Card 10 compares against. Chat screenshots and "like the last one" are not a reference.
 
 1. **Produce** one self-contained HTML/CSS file per screen (or per state: default, popup open, empty,
-   disabled) with the `ui-mockup` skill (`skills/systems/ui-mockup/SKILL.md`). Publish it as an Artifact
-   so the human can open it in a browser at phone width.
+   disabled). The `ui-mockup-designer` agent (runs on Fable) draws and revises it with the `ui-mockup` skill
+   (`skills/systems/ui-mockup/SKILL.md`), never the main session. The main session publishes it as an
+   Artifact so the human can open it in a browser at phone width.
 2. **Constrain it to what USS can do**, or the port is a redesign: flexbox only (no `grid`, no `float`),
    `px` at the reference resolution (Card 4), colours/spacing/radius/durations as CSS custom properties
    **named exactly like the tokens in `DesignTokens.uss`** (Card 2) — a raw hex in a mockup is a raw hex
@@ -595,7 +596,7 @@ the thing Card 10 compares against. Chat screenshots and "like the last one" are
    `.btn` rules, not decoration. Draw at **both** widths (reference and narrow, Card 8/10).
 3. **Approve**: the human says so explicitly. A mockup still in discussion is a draft and nothing is
    built from it. A change after approval is a new approval, not an edit in place.
-4. **Save** to `docs/ui/mockups/<Screen>.html` (+ a `<Screen>.png` of each state) and commit it before
+4. **Save** to `docs/ui/mockups/<Screen>.html` (+ one `<Screen>.png` of the whole sheet, all states) and commit it before
    any View or UXML is written. The builder **Reads this file** and takes structure, hierarchy, spacing
    and state styling from it; it does not re-interpret a description of it.
 5. **Verify** (Card 10): Play mode at both widths, side by side with the PNG. A visible difference is
