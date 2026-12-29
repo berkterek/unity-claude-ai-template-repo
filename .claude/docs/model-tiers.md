@@ -53,16 +53,18 @@ Match the failure to the fix before reaching for a fallback:
 | Context window exhausted | No | `/compact`, or `/checkpoint` and start fresh |
 | CLI crash / hang | No | Not a model problem — check hooks and MCP connections |
 
-### Why not Claude Fable 5
+### When to use Claude Fable
 
-`claude-fable-5` is Anthropic's most capable widely released model, but it is **deliberately not a tier here**. It costs 2.5× Opus 5.5 ($10/$50 vs $4/$20 per MTok — and 5× Sonnet 5.5), thinking is always on (the `thinking` parameter is rejected), single requests on hard tasks can run for many minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* execution — overnight refactors, one-shot whole-system builds, no human in the loop.
+**Fable is allowed when the work needs it; it is not a default** (user decision, 2026-12-29). `blender-modeler` runs on it permanently. For anything else, choose it per task — a hard one-off session, or an agent spawned with `model: "fable"` — when Opus is not good enough or the user asks for it. Do not make it the default of another agent or command without asking the user.
 
-This project's pipelines are the opposite shape: every command stops at a Director Gate (`SCOPE_GATE` → `SPARC_GATE` → `QUALITY_GATE` → `COMMIT_GATE`) every few minutes, and every subagent is a narrow, single-task worker. The autonomy Fable is priced for never gets used, and minute-long turns fight the gate rhythm.
+Why it is not a default tier: it costs 2.5× Opus 5.5 ($10/$50 vs $4/$20 per MTok — and 5× Sonnet 5.5), thinking is always on (the `thinking` parameter is rejected), single requests on hard tasks can run for many minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* execution — overnight refactors, one-shot whole-system builds, no human in the loop.
 
-If you want it for a one-off architecture session, add the alias manually and launch with it — do not add it to this table, or agents will start inheriting it:
+This project's code pipelines are the opposite shape: every command stops at a Director Gate (`SCOPE_GATE` → `SPARC_GATE` → `QUALITY_GATE` → `COMMIT_GATE`) every few minutes, and every subagent is a narrow, single-task worker. The autonomy Fable is priced for never gets used, and minute-long turns fight the gate rhythm.
+
+For a whole session on Fable, use `/model fable`, or enable the commented-out alias in `.claude/aliases.sh`:
 
 ```sh
-alias claude-frontier='claude --model claude-fable-5'
+alias claude-frontier='claude --model fable'
 ```
 
 ---
@@ -76,12 +78,13 @@ Each agent's `model:` frontmatter follows **role level**, not domain. Orchestrat
 | **Lead** | Decides, reviews, critiques, plans architecture | **Opus** | `unity-critic`, `debugger`, `unity-developer`, `reviewer`, `unity-reviewer`, `debate-proposer`, `debate-critic`, `debate-moderator` |
 | **Worker** | Executes a defined task (write code/test, build, set up, migrate, fix, lean plan) | **Sonnet** | all others, incl. `coder`, `unity-coder`, `lean-planner`, `tester`, `migrator`, … |
 | **Scanner** | Mechanical read-only scan (lint, locate files, pattern-match) | **Haiku** | `unity-scout`, `unity-linter` |
+| **Specialist** | 3D modelling in Blender | **Fable** | `blender-modeler` |
 
 **Command spawn rule:** every agent spawned inside a command must carry an explicit `model` so it never silently inherits the session model. Pinned examples: `Plan` subagent → `opus`; `Explore` → `haiku`; `/search` action router → `haiku`. The `FORCE_HAIKU_TIER` / `FORCE_OPUS_TIER` flags in `/fix`, `/fix-deep`, `/implement`, `/orchestrate` override worker tier per run.
 
 > Full design: `docs/superpowers/specs/2026-06-24-agent-model-tiers-design.md`. Source-of-truth agent list: `.claude/docs/agents-index.md → ## Model Tier`.
 
-Agent frontmatter uses the aliases `opus` / `sonnet` / `haiku`, never a pinned model ID — so Layer 2 tracks whatever those resolve to and needs no edit when Layer 1 moves.
+Agent frontmatter uses the aliases `opus` / `sonnet` / `haiku` / `fable`, never a pinned model ID — so Layer 2 tracks whatever those resolve to and needs no edit when Layer 1 moves.
 
 ---
 

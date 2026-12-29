@@ -1287,6 +1287,7 @@ Specialized AI roles invoked automatically by commands or directly by name.
 | `unity-scene-builder` | Scene composition via MCP — hierarchy, lighting, camera, volumes |
 | `graphics-setup-agent` | Creates URP Pipeline Assets (Low/Medium/High) for mobile or PC, configures Renderer Data, wires Quality Settings via MCP |
 | `audio-clip-agent` | Scans AudioClip assets, categorizes them, applies optimized import settings via temp Editor script + MCP |
+| `blender-modeler` | Models, UV-unwraps and exports 3D assets in a live Blender via the Blender MCP bridge. Runs on Fable |
 | `unity-particle-designer` | VFX specialist — creates ParticleSystem prefabs, URP particle materials, pooled VFX services, and wires event-driven playback via MCP |
 | `unity-linter` | Static analysis pass — naming, regions, hook-rule compliance |
 | `unity-security-reviewer` | Security audit — data exposure, serialization risks, network surface |
@@ -1307,7 +1308,7 @@ Specialized AI roles invoked automatically by commands or directly by name.
 
 ## Model Tiers
 
-Model selection has **three independent layers**: (1) **session model** — the alias you launch with (table below); (2) **subagent model** — each agent's `model:` frontmatter, set by role level (Lead=Opus / Worker=Sonnet / Scanner=Haiku — see `.claude/docs/model-tiers.md`); (3) **skill model-tier** — skill frontmatter. The table below is layer 1 only.
+Model selection has **three independent layers**: (1) **session model** — the alias you launch with (table below); (2) **subagent model** — each agent's `model:` frontmatter, set by role level (Lead=Opus / Worker=Sonnet / Scanner=Haiku, plus `blender-modeler`=Fable — see `.claude/docs/model-tiers.md`); (3) **skill model-tier** — skill frontmatter. The table below is layer 1 only.
 
 Different tasks need different models. Use the right tier to balance speed and cost:
 
@@ -1354,9 +1355,9 @@ Use `/model <id>` **inside the running session** rather than restarting — it k
 
 Full guidance, including which failures a fallback does *not* fix: `.claude/docs/model-tiers.md`.
 
-### Claude Fable 5
+### Claude Fable
 
-`claude-fable-5` is deliberately **not** a tier here. It costs 2.5× Opus 5.5 and 5× Sonnet 5.5 ($10/$50 per MTok), thinking is always on, single turns can run for minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* work — but every pipeline in this template stops at a Director Gate every few minutes, so that autonomy never gets used. A commented-out `claude-frontier` alias is in `.claude/aliases.sh` if you want it for a one-off architecture session.
+Use Fable when the work needs it; it is just not a **default** tier. `blender-modeler` always runs on it. For anything else, pick it per task: `/model fable` for a session, or `model: "fable"` when spawning an agent. Why it is not a default: it costs 2.5× Opus 5.5 and 5× Sonnet 5.5 ($10/$50 per MTok), thinking is always on, single turns can run for minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* work — but every code pipeline in this template stops at a Director Gate every few minutes, so that autonomy rarely gets used there. A commented-out `claude-frontier` alias is in `.claude/aliases.sh`.
 
 ---
 

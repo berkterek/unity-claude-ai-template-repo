@@ -28,11 +28,10 @@ alias claude-normal='claude --model sonnet'
 # Deep thinking: /architect, /roadmap, /plan-module, /game-idea, /grill-me
 alias claude-heavy='claude --model opus'
 
-# Frontier — Claude Fable 5 (opt-in, NOT a project tier)
-# 2.5x Opus 5.5 pricing, always-on thinking, minutes-long turns. Only worth it for
-# long-horizon autonomous work, which this repo's gate-driven pipelines are not.
-# See .claude/docs/model-tiers.md → "Why not Claude Fable 5".
-# alias claude-frontier='claude --model claude-fable-5'
+# Frontier — Claude Fable (opt-in: use it when the work needs it, not as a default)
+# 2.5x Opus 5.5 pricing, always-on thinking, minutes-long turns.
+# See .claude/docs/model-tiers.md → "When to use Claude Fable".
+# alias claude-frontier='claude --model fable'
 
 # ---------------------------------------------------------------------------
 # Fallback tiers — previous-generation models
