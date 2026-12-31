@@ -19,6 +19,9 @@ cannot do, the screen gets redesigned during the port — the exact failure this
 
 ## Before drawing anything
 
+0. **For any game screen (HUD, popup, tutorial, menu), read `game-ui-playbook.md` in this folder first.** It decides the
+   look: piece recipe, sizes, each screen's layout, and the look check. This file decides what ports to USS. Where the
+   two describe the same element, the playbook wins on looks.
 1. **Read `DesignTokens.uss`** (game theme or the pinned design system) if it exists. Use its token names
    verbatim as CSS custom properties in the mockup's `:root`.
 2. **If no token file exists yet**, the token set — palette, spacing scale, radius scale, type scale,
@@ -45,7 +48,8 @@ design wants depth, draw it as a **sprite or a 9-slice image** and say so in the
 ## Design fundamentals the mockup must get right
 
 - **Hierarchy:** one primary action per screen, visibly dominant (size + fill). Secondary actions are
-  outlined or text; destructive ones are not the primary colour.
+  smaller or in another fill (outlined or text only in tools and settings-like lists, never on a game screen);
+  destructive ones are not the primary colour.
 - **Sizes are dp-based; the canvas is px.** The numbers below are dp. Multiply by `referenceWidth / 360`
   (×3 at 1080 wide) before drawing: 48dp touch target → 144px, 16dp body → 48px, 8dp gap → 24px. A literal
   16px body on a 1080 canvas is unreadable.
@@ -55,7 +59,8 @@ design wants depth, draw it as a **sprite or a 9-slice image** and say so in the
 - **Type:** at most 3 sizes + 2 weights per screen. Body ≥ 16dp on mobile. Bold needs a font asset with a
   bold face (Card 7 fallback chain). Show the longest realistic string (and a long translation) in every
   label — truncation is a design decision.
-- **Touch targets:** ≥ 48dp tall, ≥ 8dp between neighbours. Thumb-reachable actions sit in the lower half.
+- **Touch targets:** the touch area is ≥ 48dp tall, ≥ 8dp between neighbours; the visible piece inside it may be
+  smaller. Thumb-reachable actions sit in the lower half.
 - **Safe area:** nothing interactive in the notch/home-indicator band; draw the band visibly. The numbers
   in a mockup are placeholders — real values come from `Screen.safeArea` at runtime, so say so in Notes.
 - **Contrast:** text ≥ 4.5:1 on its background, large text ≥ 3:1. Check disabled states too — "disabled"
@@ -101,8 +106,10 @@ One self-contained `<Screen>.html` — no external CSS/JS/fonts beyond what the 
    ERRORs, and every WARN fixed or explained in Notes. It checks USS-unsupported CSS, raw colours/durations
    outside `:root`, undefined `var()` tokens, transition properties, both widths, pressed/disabled/focus states
    and the Notes block. It does **not** judge looks, contrast or spacing rhythm — that is still the human's
-   review. A clean lint is not an approval.
-1. Publish the mockup as an Artifact; the human opens it at phone width.
+   review. A clean lint is not an approval. Then, for a game screen, do the **look check** in `game-ui-playbook.md`
+   section 5 and put the filled table into Notes; a sheet without it is not ready to show.
+1. Publish the mockup as an Artifact; the human opens it at phone width. For a game screen show the small page from
+   `game-ui-playbook.md` section 6, not the full sheet.
 2. Iterate on **their** words. Do not "improve" an element they did not mention.
 3. Approval is an explicit statement. Silence and "looks fine, but…" are not approval.
 4. On approval save `docs/ui/mockups/<Screen>.html` and one `<Screen>.png` of the whole sheet, commit them, and only
@@ -118,4 +125,5 @@ One self-contained `<Screen>.html` — no external CSS/JS/fonts beyond what the 
 | Only the default state drawn | Draw `:active` / `:disabled` / `:focus` / empty / error |
 | Mockup drawn at one width | Reference width and narrow width, always |
 | Perfect copy in every label | Longest string and longest translation |
+| Copying the look of `template.html` (flat rectangles) | It shows structure only; the look comes from `game-ui-playbook.md` |
 | Tweaking the design after approval in place | New approval; re-save the file |

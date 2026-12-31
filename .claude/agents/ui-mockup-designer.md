@@ -55,6 +55,7 @@ whole review sheet (both widths and every state). Do not commit. Never treat you
 ## Report
 
 - Draft or saved file path, and PNG paths
+- For a game screen: path of the small page for the user (`game-ui-playbook.md` section 6), written beside the draft
 - Lint result
 - New or changed tokens
 - Assumptions, and anything USS cannot express, with how to build it instead
