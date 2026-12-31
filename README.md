@@ -691,7 +691,7 @@ framework is a package (below). It is optional and not wired into `/setup-projec
 | Opening screens and popups | `IScreenService` (`ShowAsync<T>`, `BackAsync`, `ShowPopupAsync<TPopup, TResult>`); every screen inherits `ScreenView`; one `UIDocument` per screen, inactive until shown | `ui-toolkit-runtime.md` Card 13 |
 | Fade / slide / pop animations | USS transitions from one `Motion.uss`; C# only flips a class and awaits `UssTransition`; count-up and loops use the project's tween library | Card 14 |
 | Button press / hover / focus / disabled feedback | `.btn` + `:active` / `:hover` / `:focus` / `:disabled` pseudo-classes in `Motion.uss` — no C#; on touch only `:active` fires | Card 14, skill → "1b. Buttons" |
-| Look of a screen before it is built | An approved HTML/CSS mockup saved at `docs/ui/mockups/<Screen>.html` (+ one PNG of the whole sheet), drawn by the `ui-mockup-designer` agent and constrained to what USS can do; the builder reads it, Play mode is compared to it at two widths. Not hook-enforced | "Design Workflow" → Mockup → Approval → Build |
+| Look of a screen before it is built | An approved HTML/CSS mockup saved at `docs/ui/mockups/<Screen>.html` (+ one PNG of the whole sheet), drawn on Fable (the `ui-mockup-designer` agent, or the session itself when it is on Fable) and constrained to what USS can do; the look of game screens follows the skill's `game-ui-playbook.md`; the builder reads it, Play mode is compared to it at two widths. Not hook-enforced | "Design Workflow" → Mockup → Approval → Build |
 | When a screen gets a ViewModel | Only when it has state of its own (tabs, draft/apply, formatting, two services) — MVVM with R3, never on a buttons-only screen | Card 11 |
 | Play button → Game scene, selected level | An interface call to `ISceneService.LoadAsync`, never an event; cross-scene data in an app-scope service | `bootstrap-pattern.md` Card 7 |
 
@@ -1276,6 +1276,7 @@ Specialized AI roles invoked automatically by commands or directly by name.
 | `migrator` | Legacy pattern migration — coroutine→UniTask, singleton→VContainer, legacy input |
 | `silent-failure-hunter` | Swallowed exception audit — empty catch, `.Forget()` without handler, dangerous fallbacks |
 | `package-analyzer` | Read-only analyst — walks `Packages/manifest.json` and resolved package directories, emits multi-file skill drafts under `.claude/skills/third-party/<pkg>/`. Detects prefabs, maps them to `_GameFolders/Prefabs/<Category>/` destinations, and scans for architecture violations. For singletons (all variants: `Instance`, `_instance`, `Current`/`Shared`/`Main`/`Default`, `GetInstance()`, `DontDestroyOnLoad`), generates Adapter pattern boilerplate + NSubstitute mock lines instead of generic fix notes. |
+| `lean-planner` | Compact 3-5 task plan writer (Sonnet) — used by `/create-plan --lean` and `/update-plan --lean` |
 | `unity-critic` | Opus adversarial plan challenger — stress-tests architecture decisions before implementation |
 | `debate-proposer` | Opus debate advocate — builds the strongest steelman case FOR a thesis/idea/plan (used by `/debate`) |
 | `debate-critic` | Opus debate adversary — refutes a thesis, tagging each objection FACT/OPINION (used by `/debate`; distinct from `unity-critic`, which one-pass-reviews a Unity implementation plan) |
@@ -1288,7 +1289,7 @@ Specialized AI roles invoked automatically by commands or directly by name.
 | `graphics-setup-agent` | Creates URP Pipeline Assets (Low/Medium/High) for mobile or PC, configures Renderer Data, wires Quality Settings via MCP |
 | `audio-clip-agent` | Scans AudioClip assets, categorizes them, applies optimized import settings via temp Editor script + MCP |
 | `blender-modeler` | Models, UV-unwraps and exports 3D assets in a live Blender via the Blender MCP bridge. Runs on Fable |
-| `ui-mockup-designer` | Designs and revises UI/UX mockups as USS-portable HTML/CSS, lints and renders them before you review. Runs on Fable |
+| `ui-mockup-designer` | Designs and revises UI/UX mockups as USS-portable HTML/CSS, lints and renders them before you review. Game screens follow `game-ui-playbook.md` (piece recipe, screen layouts, look check), and you get a small review page instead of the full sheet. Runs on Fable |
 | `unity-particle-designer` | VFX specialist — creates ParticleSystem prefabs, URP particle materials, pooled VFX services, and wires event-driven playback via MCP |
 | `unity-linter` | Static analysis pass — naming, regions, hook-rule compliance |
 | `unity-security-reviewer` | Security audit — data exposure, serialization risks, network surface |
@@ -1358,7 +1359,7 @@ Full guidance, including which failures a fallback does *not* fix: `.claude/docs
 
 ### Claude Fable
 
-Use Fable when the work needs it; it is just not a **default** tier. `blender-modeler` (3D modelling) and `ui-mockup-designer` (UI/UX mockups) always run on it. For anything else, pick it per task: `/model fable` for a session, or `model: "fable"` when spawning an agent. Why it is not a default: it costs 2.5× Opus 5.5 and 5× Sonnet 5.5 ($10/$50 per MTok), thinking is always on, single turns can run for minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* work — but every code pipeline in this template stops at a Director Gate every few minutes, so that autonomy rarely gets used there. A commented-out `claude-frontier` alias is in `.claude/aliases.sh`.
+Use Fable when the work needs it; it is just not a **default** tier. `blender-modeler` (3D modelling) and `ui-mockup-designer` (UI/UX mockups) always run on it — they exist to move that work onto Fable from a session on another model; a session already on Fable does it directly. For anything else, pick it per task: `/model fable` for a session, or `model: "fable"` when spawning an agent. Why it is not a default: it costs 2.5× Opus 5.5 and 5× Sonnet 5.5 ($10/$50 per MTok), thinking is always on, single turns can run for minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* work — but every code pipeline in this template stops at a Director Gate every few minutes, so that autonomy rarely gets used there. A commented-out `claude-frontier` alias is in `.claude/aliases.sh`.
 
 ---
 

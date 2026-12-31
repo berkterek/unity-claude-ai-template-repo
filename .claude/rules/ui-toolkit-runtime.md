@@ -585,9 +585,11 @@ No screen is built before its mockup is approved, and the approved mockup is a *
 the thing Card 10 compares against. Chat screenshots and "like the last one" are not a reference.
 
 1. **Produce** one self-contained HTML/CSS file per screen (or per state: default, popup open, empty,
-   disabled). The `ui-mockup-designer` agent (runs on Fable) draws and revises it with the `ui-mockup` skill
-   (`skills/systems/ui-mockup/SKILL.md`), never the main session. The main session publishes it as an
-   Artifact so the human can open it in a browser at phone width.
+   disabled) with the `ui-mockup` skill (`skills/systems/ui-mockup/SKILL.md`). It is drawn on Fable: a main
+   session already on Fable draws it itself, any other spawns the `ui-mockup-designer` agent. The main
+   session publishes it as an Artifact so the human can open it in a browser at phone width. For a game
+   screen the look comes from `game-ui-playbook.md` in the same skill folder, and its look check is filled
+   in before the human sees the draft.
 2. **Constrain it to what USS can do**, or the port is a redesign: flexbox only (no `grid`, no `float`),
    `px` at the reference resolution (Card 4), colours/spacing/radius/durations as CSS custom properties
    **named exactly like the tokens in `DesignTokens.uss`** (Card 2) — a raw hex in a mockup is a raw hex
