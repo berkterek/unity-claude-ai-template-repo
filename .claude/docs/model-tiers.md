@@ -55,7 +55,7 @@ Match the failure to the fix before reaching for a fallback:
 
 ### When to use Claude Fable
 
-**Fable is allowed when the work needs it; it is not a default** (user decision, 2026-12-29). `blender-modeler` and `ui-mockup-designer` run on it permanently, by the user's choice. For anything else, choose it per task — a hard one-off session, or an agent spawned with `model: "fable"` — when Opus is not good enough or the user asks for it. Do not make it the default of another agent or command without asking the user.
+**Fable is allowed when the work needs it; it is not a default** (user decision, 2026-12-29). `blender-modeler` and `ui-mockup-designer` run on it permanently, by the user's choice. Their only job is to move that work onto Fable: a main session that is already on Fable does the work itself, with the same skill (`blender-mcp`, `ui-mockup`), because design is iterative and a brief loses what the conversation knows. A main session on any other model spawns the agent. For anything else, choose it per task — a hard one-off session, or an agent spawned with `model: "fable"` — when Opus is not good enough or the user asks for it. Do not make it the default of another agent or command without asking the user.
 
 Why it is not a default tier: it costs 2.5× Opus 5.5 ($10/$50 vs $4/$20 per MTok — and 5× Sonnet 5.5), thinking is always on (the `thinking` parameter is rejected), single requests on hard tasks can run for many minutes, and it requires 30-day data retention. Its advantage is long-horizon *autonomous* execution — overnight refactors, one-shot whole-system builds, no human in the loop.
 

@@ -9,9 +9,10 @@ model-tier: normal
 > Measured against Blender **5.2.0 LTS** with the official `mcp` extension (Blender Lab v1.0.0,
 > `blender_version_min = 5.1.0`) on 2026-08-22. Facts below were observed, not assumed.
 
-> **Who does the modelling:** the `blender-modeler` agent (runs on Fable). Any other agent or the main session spawns it
-> for work that creates or changes geometry, instead of calling `blender_execute` itself. Read-only checks
-> (`blender_scene_info`) and a plain re-export are fine from anywhere.
+> **Who does the modelling:** whoever is on Fable. A session already running on Fable models directly with this skill.
+> On any other model, spawn the `blender-modeler` agent (runs on Fable) for work that creates or changes geometry,
+> instead of calling `blender_execute` yourself. Read-only checks (`blender_scene_info`) and a plain re-export are fine
+> from anywhere.
 
 ## Cards
 

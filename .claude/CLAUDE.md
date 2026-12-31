@@ -89,8 +89,9 @@ never hardcode paths). Status: **Project Features** below. Optional plugins per 
 
 Agent frontmatter and session aliases use `opus` / `sonnet` / `haiku`, **never a pinned model ID**. Every agent
 spawned inside a command carries an explicit `model`; no automatic fallback. **`fable` is allowed when the work needs
-it, but is not a default tier.** Two agents run on it, and their work never happens in the main session:
-geometry in Blender → `blender-modeler`; creating or revising a UI/UX mockup → `ui-mockup-designer`. → `docs/model-tiers.md`
+it, but is not a default tier.** Two kinds of work run on it: geometry in Blender (`blender-modeler`) and
+creating or revising a UI/UX mockup (`ui-mockup-designer`). A main session that is itself on `fable` does that work
+directly; on any other model it spawns the agent. → `docs/model-tiers.md`
 
 ## Session Start
 

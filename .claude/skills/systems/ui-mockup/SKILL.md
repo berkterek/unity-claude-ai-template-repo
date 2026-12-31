@@ -9,9 +9,10 @@ globs: ["docs/ui/mockups/**"]
 > **Project rule first:** `rules/ui-toolkit-runtime.md` → "Design Workflow → Mockup → Approval → Build". This
 > skill is the *how* of step 1–2 there. Where they disagree, the rule wins. Read the rule's Cards 2, 6, 8 and 14 first.
 
-> **Who draws it:** the `ui-mockup-designer` agent (runs on Fable). Any other agent or the main session spawns it
-> instead of drawing or revising a mockup itself. The main session publishes the draft for review, passes the user's
-> feedback back to the same agent, and tells it when the user has approved.
+> **Who draws it:** whoever is on Fable. A session already running on Fable draws and revises the mockup directly with
+> this skill. On any other model, spawn the `ui-mockup-designer` agent (runs on Fable) instead of drawing it yourself:
+> the main session publishes the draft for review, passes the user's feedback back to the same agent, and tells it
+> when the user has approved. Either way, a draft stays out of `docs/ui/mockups/` until the user approves it.
 
 A mockup here is a **spec the port is checked against**, not a pretty picture. If it uses something USS
 cannot do, the screen gets redesigned during the port — the exact failure this skill exists to prevent.
